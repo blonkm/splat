@@ -73,7 +73,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     } else {
       setMode('eigen');
     }
-  }, [gezamenlijkeBeoordeling, canDoJointAssessment]);
+  }, [gezamenlijkeBeoordeling, canDoJointAssessment, selectedStudentId, selectedWerkprocesId]);
   
   const existingBeoordeling = useMemo(() => {
     if (!user) return undefined;
@@ -144,7 +144,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     return { totaalScore, maxScore, eindcijfer };
   }, [scores, selectedWerkproces]);
 
-  const canSubmit = selectedStudent && selectedWerkproces && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
+  const canSubmit = selectedStudent && selectedWerkproces && selectedWerkproces.criteria.length > 0 && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
 
   const handleSave = () => {
     if (!canSubmit || !user) return;
