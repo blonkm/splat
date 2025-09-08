@@ -19,12 +19,21 @@ export interface Student {
   id: string;
   naam: string;
   email: string;
+  klas: string;
+}
+
+export interface Beoordelaar {
+  id: string;
+  naam: string;
+  organisatie: string;
+  email: string;
 }
 
 export interface Beoordeling {
   id: string;
   studentId: string;
   werkprocesId: string;
+  beoordelaarId: string;
   scores: { [criteriumId: string]: number };
   totaalScore: number;
   maxScore: number;
