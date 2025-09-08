@@ -20,6 +20,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SelectGroup,
+  SelectLabel,
+  SelectSeparator,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
@@ -92,7 +95,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]); // Reset scores when selection changes
 
   const allWerkprocessen = useMemo(
-    () => mockKerntaken.flatMap((kt) => kt.werkprocessen.map(wp => ({...wp, kerntaakNaam: kt.naam}))),
+    () => mockKerntaken.flatMap((kt) => kt.werkprocessen),
     []
   );
 
@@ -101,7 +104,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     [selectedStudentId]
   );
 
-  const selectedWerkproces: (Werkproces & { kerntaakNaam: string }) | undefined = useMemo(
+  const selectedWerkproces: Werkproces | undefined = useMemo(
     () => allWerkprocessen.find((wp) => wp.id === selectedWerkprocesId),
     [selectedWerkprocesId]
   );
@@ -197,10 +200,8 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     }
   }
   
-  const getWerkprocesDisplayName = (wp: Werkproces & {kerntaakNaam: string}) => {
-    const werkprocesNummer = wp.id.split('-').pop();
-    const kerntaakNummer = wp.kerntaakNaam.replace('Kerntaak ', '');
-    return `${werkprocesNummer} ${wp.naam} (${kerntaakNummer})`;
+  const getWerkprocesDisplayName = (wp: Werkproces) => {
+    return `${wp.id} ${wp.naam}`;
   }
 
 
@@ -274,11 +275,17 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
               <SelectValue placeholder="Selecteer een werkproces..." />
             </SelectTrigger>
             <SelectContent>
-              {allWerkprocessen.map((wp) => (
-                <SelectItem key={wp.id} value={wp.id}>
-                  {getWerkprocesDisplayName(wp)}
-                </SelectItem>
-              ))}
+                {mockKerntaken.map((kerntaak, index) => (
+                  <SelectGroup key={kerntaak.id}>
+                    <SelectLabel>{kerntaak.naam}</SelectLabel>
+                    {kerntaak.werkprocessen.map((wp) => (
+                      <SelectItem key={wp.id} value={wp.id}>
+                        {getWerkprocesDisplayName(wp)}
+                      </SelectItem>
+                    ))}
+                    {index < mockKerntaken.length - 1 && <SelectSeparator />}
+                  </SelectGroup>
+                ))}
             </SelectContent>
           </Select>
         </div>

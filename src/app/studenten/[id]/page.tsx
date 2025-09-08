@@ -128,10 +128,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     )
   }
 
-  const getWerkprocesDisplayName = (werkproces: Werkproces, kerntaakNaam: string) => {
-    const werkprocesNummer = werkproces.id.split('-').pop();
-    const kerntaakNummer = kerntaakNaam.replace('Kerntaak ', '');
-    return `${werkprocesNummer} ${werkproces.naam} (${kerntaakNummer})`;
+  const getWerkprocesDisplayName = (werkproces: Werkproces) => {
+    return `${werkproces.id} ${werkproces.naam}`;
   }
 
 
@@ -183,7 +181,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           key={werkproces.id}
                           className="flex flex-col space-y-3 p-4 rounded-md border bg-secondary/30"
                         >
-                          <p className="font-medium">{getWerkprocesDisplayName(werkproces, kerntaak.naam)}</p>
+                          <p className="font-medium">{getWerkprocesDisplayName(werkproces)}</p>
                            <div className="space-y-2">
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={proefexamen} type="proefexamen" />
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={examen} type="examen" />

@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -73,10 +74,8 @@ function LoggedInDashboard() {
     (filteredBeoordelingen.length || 1)
   ).toFixed(1);
 
-  const getWerkprocesDisplayName = (werkproces: Werkproces, kerntaak: Kerntaak) => {
-    const werkprocesNummer = werkproces.id.split('-').pop();
-    const kerntaakNummer = kerntaak.id.replace('K', '').replace('P2-', '');
-    return `${werkprocesNummer} ${werkproces.naam} (${kerntaak.naam.replace('Kerntaak ', '')})`;
+  const getWerkprocesDisplayName = (werkproces: Werkproces) => {
+    return `${werkproces.id} ${werkproces.naam}`;
   }
 
   const findWerkprocesAndKerntaak = (werkprocesId: string) => {
@@ -168,7 +167,7 @@ function LoggedInDashboard() {
                     const student = mockStudenten.find(
                       (s) => s.id === beoordeling.studentId
                     );
-                    const { werkproces, kerntaak } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
+                    const { werkproces } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
                     
                     return (
                       <TableRow key={beoordeling.id}>
@@ -176,7 +175,7 @@ function LoggedInDashboard() {
                           {student?.naam}
                         </TableCell>
                         <TableCell>
-                          {werkproces && kerntaak ? getWerkprocesDisplayName(werkproces, kerntaak) : 'Onbekend'}
+                          {werkproces ? getWerkprocesDisplayName(werkproces) : 'Onbekend'}
                         </TableCell>
                         <TableCell>
                            <Badge variant={getStatusVariant(beoordeling.status)}>
