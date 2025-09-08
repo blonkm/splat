@@ -1,3 +1,4 @@
+
 import { Suspense } from 'react';
 import BeoordelingForm from './beoordeling-form';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,14 +10,18 @@ function BeoordelingFormSkeleton() {
                 <Skeleton className="h-8 w-1/2" />
                 <Skeleton className="h-5 w-3/4" />
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
                 <div className="md:col-span-2 space-y-4">
                     <Skeleton className="h-24 w-full" />
                     <Skeleton className="h-24 w-full" />
                     <Skeleton className="h-24 w-full" />
                 </div>
-                <div>
-                    <Skeleton className="h-48 w-full" />
+                <div className="sticky top-20">
+                    <Skeleton className="h-64 w-full" />
                 </div>
             </div>
         </div>
@@ -46,3 +51,5 @@ export default function BeoordelenPage({
     </Suspense>
   );
 }
+
+    

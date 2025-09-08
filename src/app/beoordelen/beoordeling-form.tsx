@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -65,13 +66,14 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
 
+  // This effect correctly sets the initial mode when selections change.
   useEffect(() => {
-    if (canDoJointAssessment || gezamenlijkeBeoordeling) {
+    if (gezamenlijkeBeoordeling || canDoJointAssessment) {
       setMode('samen');
     } else {
       setMode('eigen');
     }
-  }, [canDoJointAssessment, gezamenlijkeBeoordeling]);
+  }, [gezamenlijkeBeoordeling, canDoJointAssessment]);
   
   const existingBeoordeling = useMemo(() => {
     if (!user) return undefined;
@@ -109,14 +111,14 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   const handleStudentChange = (studentId: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set('studentId', studentId);
-    if(werkprocesIdParam) params.set('werkprocesId', werkprocesIdParam)
+    if(selectedWerkprocesId) params.set('werkprocesId', selectedWerkprocesId);
     else params.delete('werkprocesId');
     router.push(`/beoordelen?${params.toString()}`);
   }
   
   const handleWerkprocesChange = (werkprocesId: string) => {
      const params = new URLSearchParams(searchParams.toString());
-     if(studentIdParam) params.set('studentId', studentIdParam);
+     if(selectedStudentId) params.set('studentId', selectedStudentId);
      else params.delete('studentId');
      params.set('werkprocesId', werkprocesId);
      router.push(`/beoordelen?${params.toString()}`);
@@ -243,7 +245,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
         </div>
         <div>
           <Label htmlFor="werkproces-select">Werkproces</Label>
-          <Select value={selectedWerkprocesId} onValueChange={handleWerkprocesChange} disabled={isFinalized}>
+          <Select value={selectedWerkprocesId} onValueChange={handleWerkprocesChange} disabled={!selectedStudentId || isFinalized}>
             <SelectTrigger id="werkproces-select">
               <SelectValue placeholder="Selecteer een werkproces..." />
             </SelectTrigger>
@@ -412,4 +414,5 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     </div>
   );
 }
+
     
