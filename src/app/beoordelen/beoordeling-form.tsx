@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -34,10 +34,13 @@ type Mode = 'eigen' | 'samen';
 
 export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: { studentIdParam?: string, werkprocesIdParam?: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const { toast } = useToast();
-  const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(studentIdParam);
-  const [selectedWerkprocesId, setSelectedWerkprocesId] = useState<string | undefined>(werkprocesIdParam);
+
+  const selectedStudentId = studentIdParam;
+  const selectedWerkprocesId = werkprocesIdParam;
+  
   const [mode, setMode] = useState<Mode>('eigen');
   const [scores, setScores] = useState<Scores>({});
   const [opmerking, setOpmerking] = useState('');
@@ -63,24 +66,19 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
 
   useEffect(() => {
-    // When selections change, determine the best mode to be in.
-    const newMode = canDoJointAssessment || gezamenlijkeBeoordeling ? 'samen' : 'eigen';
-    setMode(newMode);
+    if (canDoJointAssessment || gezamenlijkeBeoordeling) {
+      setMode('samen');
+    } else {
+      setMode('eigen');
+    }
   }, [canDoJointAssessment, gezamenlijkeBeoordeling]);
-
-  useEffect(() => {
-    setSelectedStudentId(studentIdParam);
-  }, [studentIdParam]);
   
-  useEffect(() => {
-    setSelectedWerkprocesId(werkprocesIdParam);
-  }, [werkprocesIdParam]);
-
   const existingBeoordeling = useMemo(() => {
     if (!user) return undefined;
-    return mode === 'eigen' 
-      ? individueleBeoordelingen.find(b => b.beoordelaarIds.includes(user.id))
-      : gezamenlijkeBeoordeling;
+    if (mode === 'eigen') {
+        return individueleBeoordelingen.find(b => b.beoordelaarIds.includes(user.id));
+    }
+    return gezamenlijkeBeoordeling;
   }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, user]);
   
   useEffect(() => {
@@ -88,12 +86,10 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       setScores(existingBeoordeling.scores);
       setOpmerking(existingBeoordeling.opmerking || '');
     } else {
-      // When switching modes or selections, reset scores if no existing assessment is found
       setScores({});
       setOpmerking('');
     }
   }, [mode, existingBeoordeling]);
-
 
   const allWerkprocessen = useMemo(
     () => mockKerntaken.flatMap((kt) => kt.werkprocessen.map(wp => ({...wp, kerntaakNaam: kt.naam}))),
@@ -110,6 +106,22 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     [selectedWerkprocesId]
   );
   
+  const handleStudentChange = (studentId: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('studentId', studentId);
+    if(werkprocesIdParam) params.set('werkprocesId', werkprocesIdParam)
+    else params.delete('werkprocesId');
+    router.push(`/beoordelen?${params.toString()}`);
+  }
+  
+  const handleWerkprocesChange = (werkprocesId: string) => {
+     const params = new URLSearchParams(searchParams.toString());
+     if(studentIdParam) params.set('studentId', studentIdParam);
+     else params.delete('studentId');
+     params.set('werkprocesId', werkprocesId);
+     router.push(`/beoordelen?${params.toString()}`);
+  }
+
   const handleScoreChange = (criteriumId: string, value: string) => {
     setScores((prevScores) => ({
       ...prevScores,
@@ -216,7 +228,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="student-select">Student</Label>
-          <Select value={selectedStudentId} onValueChange={setSelectedStudentId} disabled={isFinalized}>
+          <Select value={selectedStudentId} onValueChange={handleStudentChange} disabled={isFinalized}>
             <SelectTrigger id="student-select">
               <SelectValue placeholder="Selecteer een student..." />
             </SelectTrigger>
@@ -231,7 +243,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
         </div>
         <div>
           <Label htmlFor="werkproces-select">Werkproces</Label>
-          <Select value={selectedWerkprocesId} onValueChange={setSelectedWerkprocesId} disabled={isFinalized}>
+          <Select value={selectedWerkprocesId} onValueChange={handleWerkprocesChange} disabled={isFinalized}>
             <SelectTrigger id="werkproces-select">
               <SelectValue placeholder="Selecteer een werkproces..." />
             </SelectTrigger>
@@ -361,7 +373,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
             <Card>
               <CardHeader>
                 <CardTitle className="font-headline">Resultaat</CardTitle>
-                <CardDescription>Voor {selectedStudent.naam}</CardDescription>
+                {selectedStudent && <CardDescription>Voor {selectedStudent.naam}</CardDescription>}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex justify-between items-center">
@@ -400,5 +412,4 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     </div>
   );
 }
-
     
