@@ -25,7 +25,7 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
-import type { Student, Werkproces, Criterium, Beoordeling } from '@/lib/types';
+import type { Student, Werkproces, Criterium, Beoordeling, ExamenType } from '@/lib/types';
 import { FileWarning, CheckCircle, Users, User, AlertTriangle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -36,7 +36,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 type Scores = { [criteriumId: string]: number };
 type Mode = 'eigen' | 'samen';
 
-export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string }) {
+export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -45,28 +45,31 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
   const selectedStudentId = studentIdParam;
   const selectedWerkprocesId = werkprocesIdParam;
+  const selectedExamenType = examenTypeParam;
   const mode = modeParam;
   
   const [scores, setScores] = useState<Scores>({});
   const [opmerking, setOpmerking] = useState('');
   
   const individueleBeoordelingen = useMemo(() => {
-    if (!selectedStudentId || !selectedWerkprocesId) return [];
+    if (!selectedStudentId || !selectedWerkprocesId || !selectedExamenType) return [];
     return mockBeoordelingen.filter(
       b => b.studentId === selectedStudentId && 
            b.werkprocesId === selectedWerkprocesId && 
+           b.examenType === selectedExamenType &&
            b.type === 'individueel'
     );
-  }, [selectedStudentId, selectedWerkprocesId]);
+  }, [selectedStudentId, selectedWerkprocesId, selectedExamenType]);
 
   const gezamenlijkeBeoordeling = useMemo(() => {
-     if (!selectedStudentId || !selectedWerkprocesId) return undefined;
+     if (!selectedStudentId || !selectedWerkprocesId || !selectedExamenType) return undefined;
     return mockBeoordelingen.find(
       b => b.studentId === selectedStudentId && 
            b.werkprocesId === selectedWerkprocesId && 
+           b.examenType === selectedExamenType &&
            b.type === 'gezamenlijk'
     );
-  }, [selectedStudentId, selectedWerkprocesId]);
+  }, [selectedStudentId, selectedWerkprocesId, selectedExamenType]);
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
   
@@ -86,7 +89,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       setScores({});
       setOpmerking('');
     }
-  }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId]); // Reset scores when selection changes
+  }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]); // Reset scores when selection changes
 
   const allWerkprocessen = useMemo(
     () => mockKerntaken.flatMap((kt) => kt.werkprocessen.map(wp => ({...wp, kerntaakNaam: kt.naam}))),
@@ -103,11 +106,15 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     [selectedWerkprocesId]
   );
   
-  const handleSelectionChange = (key: 'studentId' | 'werkprocesId', value: string) => {
+  const handleSelectionChange = (key: 'studentId' | 'werkprocesId' | 'examenType', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
     if (key === 'studentId') {
       params.delete('werkprocesId'); // Reset werkproces when student changes
+      params.delete('examenType');
+    }
+    if (key === 'werkprocesId') {
+        params.delete('examenType');
     }
     router.push(`${pathname}?${params.toString()}`);
   }
@@ -132,7 +139,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     return { totaalScore, maxScore, eindcijfer };
   }, [scores, selectedWerkproces]);
 
-  const canSubmit = selectedStudent && selectedWerkproces && selectedWerkproces.criteria.length > 0 && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
+  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
@@ -144,6 +151,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         id: existingBeoordeling?.id || `B-${Date.now()}`,
         studentId: selectedStudentId!,
         werkprocesId: selectedWerkprocesId!,
+        examenType: selectedExamenType!,
         beoordelaarIds: beoordelaars,
         scores,
         totaalScore,
@@ -236,7 +244,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </Button>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <Label htmlFor="student-select">Student</Label>
           <Select value={selectedStudentId} onValueChange={(v) => handleSelectionChange('studentId', v)} disabled={isFinalized}>
@@ -267,16 +275,29 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </SelectContent>
           </Select>
         </div>
+        <div>
+            <Label htmlFor="examentype-select">Examen Type</Label>
+             <Select value={selectedExamenType} onValueChange={(v) => handleSelectionChange('examenType', v)} disabled={!selectedWerkprocesId || isFinalized}>
+                <SelectTrigger id="examentype-select">
+                <SelectValue placeholder="Selecteer een type..." />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="proefexamen">Proefexamen</SelectItem>
+                    <SelectItem value="examen">Examen</SelectItem>
+                    <SelectItem value="herkansing">Herkansing</SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
       </div>
       
-      {selectedWerkproces && selectedStudent ? (
+      {selectedWerkproces && selectedStudent && selectedExamenType ? (
         <>
         {mode === 'samen' && !canDoJointAssessment && (
             <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertTitle>Gezamenlijke Beoordeling Niet Mogelijk</AlertTitle>
                 <AlertDescription>
-                    Er moeten eerst twee individuele beoordelingen zijn ingevoerd voordat u een gezamenlijke beoordeling kunt starten. Er zijn momenteel {individueleBeoordelingen.length} individuele beoordeling(en).
+                    Er moeten eerst twee individuele beoordelingen zijn ingevoerd voor dit examentype voordat u een gezamenlijke beoordeling kunt starten. Er zijn momenteel {individueleBeoordelingen.length} individuele beoordeling(en).
                 </AlertDescription>
             </Alert>
         )}
@@ -287,7 +308,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                  <div className="flex justify-between items-start">
                     <div>
                         <CardTitle className="font-headline">{selectedWerkproces.naam}</CardTitle>
-                        <CardDescription>{selectedWerkproces.kerntaakNaam} - {selectedStudent.naam}</CardDescription>
+                        <CardDescription>{selectedWerkproces.kerntaakNaam} - {selectedStudent.naam} - <span className="capitalize">{selectedExamenType}</span></CardDescription>
                     </div>
                     {existingBeoordeling && (
                          <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : existingBeoordeling.status === 'ingevoerd' ? 'success' : 'secondary'}>
@@ -413,7 +434,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         <Card>
           <CardContent className="flex items-center justify-center h-64 text-center text-muted-foreground p-6">
               <div>
-                <p>Selecteer een student en een werkproces om te beginnen.</p>
+                <p>Selecteer een student, werkproces en examentype om te beginnen.</p>
               </div>
           </CardContent>
         </Card>

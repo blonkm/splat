@@ -2,6 +2,7 @@
 import { Suspense } from 'react';
 import BeoordelingForm from '../beoordeling-form';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ExamenType } from '@/lib/types';
 
 function BeoordelingFormSkeleton() {
     return (
@@ -41,6 +42,10 @@ export default function GezamenlijkeBeoordelingPage({
     typeof searchParams.werkprocesId === 'string'
       ? searchParams.werkprocesId
       : undefined;
+  const examenType =
+    typeof searchParams.examenType === 'string'
+      ? (searchParams.examenType as ExamenType)
+      : undefined;
 
   return (
     <Suspense fallback={<BeoordelingFormSkeleton />}>
@@ -48,6 +53,7 @@ export default function GezamenlijkeBeoordelingPage({
         modeParam='samen'
         studentIdParam={studentId}
         werkprocesIdParam={werkprocesId}
+        examenTypeParam={examenType}
       />
     </Suspense>
   );

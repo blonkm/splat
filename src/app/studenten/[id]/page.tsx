@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -15,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
+import type { Beoordeling, ExamenType } from '@/lib/types';
 
 type StudentProfilePageProps = {
   params: {
@@ -39,6 +41,56 @@ const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
     default:
       return 'outline';
   }
+}
+
+function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[], werkprocesId: string) {
+    const proefexamen = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'proefexamen');
+    const examen = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'examen');
+    const herkansing = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'herkansing');
+    return { proefexamen, examen, herkansing };
+}
+
+function AssessmentRow({ studentId, werkprocesId, assessments, type }: { studentId: string, werkprocesId: string, assessments: Beoordeling[], type: ExamenType }) {
+    const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
+    const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
+    const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
+
+    const getButtonLink = () => {
+        const params = `?studentId=${studentId}&werkprocesId=${werkprocesId}&examenType=${type}`;
+        if (gezamenlijkeBeoordeling) return `/beoordelen/gezamenlijk${params}`;
+        if (individueleBeoordelingen.length >= 2) return `/beoordelen/gezamenlijk${params}`;
+        return `/beoordelen/eigen${params}`;
+    }
+
+    return (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
+            <div>
+                <p className="font-medium capitalize">{type}</p>
+                <p className="text-xs text-muted-foreground">
+                    {gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}
+                </p>
+            </div>
+            <div className="flex items-center gap-4 mt-2 sm:mt-0">
+                {displayBeoordeling ? (
+                    <>
+                        <Badge variant={getStatusVariant(displayBeoordeling.status)} className="w-20 justify-center">
+                            {displayBeoordeling.status}
+                        </Badge>
+                        <Badge variant={getGradeColor(displayBeoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
+                            {displayBeoordeling.eindcijfer.toFixed(1)}
+                        </Badge>
+                    </>
+                ) : (
+                    <Badge variant="outline" className="w-16 justify-center py-1 text-sm">N.v.t.</Badge>
+                )}
+                <Button asChild variant="outline" size="sm">
+                    <Link href={getButtonLink()}>
+                        {displayBeoordeling ? 'Details' : 'Start Beoordeling'}
+                    </Link>
+                </Button>
+            </div>
+        </div>
+    )
 }
 
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
@@ -118,55 +170,19 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {kerntaak.werkprocessen.map((werkproces) => {
-                       // Find the definitive joint assessment first
-                      const gezamenlijkeBeoordeling = studentBeoordelingen.find(
-                        (b) => b.werkprocesId === werkproces.id && b.type === 'gezamenlijk'
-                      );
-
-                      // If no joint assessment, find individual ones
-                      const individueleBeoordelingen = studentBeoordelingen.filter(
-                        (b) => b.werkprocesId === werkproces.id && b.type === 'individueel'
-                      );
-
-                      const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
-
-                      const getButtonLink = () => {
-                          const params = `?studentId=${student.id}&werkprocesId=${werkproces.id}`;
-                          if (gezamenlijkeBeoordeling) return `/beoordelen/gezamenlijk${params}`;
-                          if (individueleBeoordelingen.length >= 2) return `/beoordelen/gezamenlijk${params}`;
-                          return `/beoordelen/eigen${params}`;
-                      }
+                      const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id);
 
                       return (
                         <li
                           key={werkproces.id}
-                          className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-4 rounded-md border bg-secondary/30"
+                          className="flex flex-col space-y-3 p-4 rounded-md border bg-secondary/30"
                         >
-                          <div>
-                            <p className="font-medium">{werkproces.naam}</p>
-                             <p className="text-xs text-muted-foreground">
-                              {gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-4 mt-2 sm:mt-0">
-                            {displayBeoordeling ? (
-                              <>
-                                <Badge variant={getStatusVariant(displayBeoordeling.status)} className="w-20 justify-center">
-                                  {displayBeoordeling.status}
-                                </Badge>
-                                <Badge variant={getGradeColor(displayBeoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
-                                  {displayBeoordeling.eindcijfer.toFixed(1)}
-                                </Badge>
-                              </>
-                            ) : (
-                              <Badge variant="outline" className="w-16 justify-center py-1 text-sm">N.v.t.</Badge>
-                            )}
-                             <Button asChild variant="outline" size="sm">
-                              <Link href={getButtonLink()}>
-                                {displayBeoordeling ? 'Details' : 'Start Beoordeling'}
-                              </Link>
-                            </Button>
-                          </div>
+                          <p className="font-medium">{werkproces.naam}</p>
+                           <div className="space-y-2">
+                             <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={proefexamen} type="proefexamen" />
+                             <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={examen} type="examen" />
+                             <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={herkansing} type="herkansing" />
+                           </div>
                         </li>
                       );
                     })}

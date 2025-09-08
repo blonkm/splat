@@ -30,6 +30,8 @@ export interface Beoordelaar {
   rol: 'docent' | 'examenfunctionaris';
 }
 
+export type ExamenType = 'proefexamen' | 'examen' | 'herkansing';
+
 export interface Beoordeling {
   id: string;
   studentId: string;
@@ -42,5 +44,6 @@ export interface Beoordeling {
   datum: string;
   type: 'individueel' | 'gezamenlijk';
   status: 'concept' | 'definitief' | 'ingevoerd';
+  examenType: ExamenType;
   opmerking?: string;
 }
