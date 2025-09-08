@@ -60,22 +60,22 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   }, [selectedStudentId, selectedWerkprocesId]);
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
-  const [mode, setMode] = useState<Mode>(canDoJointAssessment ? 'samen' : 'eigen');
+  // Set initial mode based on whether a joint assessment already exists or can be started.
+  const [mode, setMode] = useState<Mode>(canDoJointAssessment || gezamenlijkeBeoordeling ? 'samen' : 'eigen');
   const [scores, setScores] = useState<Scores>({});
   
   const existingBeoordeling = useMemo(() => {
+    if (!user) return undefined;
     return mode === 'eigen' 
-      ? individueleBeoordelingen.find(b => b.beoordelaarIds[0] === user?.id)
+      ? individueleBeoordelingen.find(b => b.beoordelaarIds.includes(user.id))
       : gezamenlijkeBeoordeling;
   }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, user]);
 
   useEffect(() => {
-    if (canDoJointAssessment && mode !== 'samen') {
-      setMode('samen');
-    } else if (!canDoJointAssessment && mode !== 'eigen') {
-      setMode('eigen');
-    }
-  }, [canDoJointAssessment, mode]);
+    // When selections change, determine the best mode to be in.
+    const newMode = canDoJointAssessment || gezamenlijkeBeoordeling ? 'samen' : 'eigen';
+    setMode(newMode);
+  }, [selectedStudentId, selectedWerkprocesId, canDoJointAssessment, gezamenlijkeBeoordeling]);
 
   useEffect(() => {
     setSelectedStudentId(studentIdParam);
