@@ -16,6 +16,33 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useAuth } from '@/hooks/use-auth';
+import { Skeleton } from '@/components/ui/skeleton';
+
+function ProfileFormSkeleton() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-headline">Profiel</CardTitle>
+        <CardDescription>
+          Werk hier je persoonlijke gegevens bij.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="name">Naam</Label>
+          <Skeleton className="h-10 w-full" />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </CardContent>
+      <CardFooter>
+        <Button disabled>Opslaan</Button>
+      </CardFooter>
+    </Card>
+  )
+}
 
 export default function InstellingenPage() {
   const { user } = useAuth();
@@ -44,27 +71,29 @@ export default function InstellingenPage() {
           <TabsTrigger value="gebruikers">Gebruikers</TabsTrigger>
         </TabsList>
         <TabsContent value="profiel">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-headline">Profiel</CardTitle>
-              <CardDescription>
-                Werk hier je persoonlijke gegevens bij.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Naam</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button>Opslaan</Button>
-            </CardFooter>
-          </Card>
+          {!user ? <ProfileFormSkeleton /> : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-headline">Profiel</CardTitle>
+                <CardDescription>
+                  Werk hier je persoonlijke gegevens bij.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Naam</Label>
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button>Opslaan</Button>
+              </CardFooter>
+            </Card>
+          )}
         </TabsContent>
         <TabsContent value="beoordelingsregels">
           <Card>
