@@ -27,7 +27,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
-import type { Kerntaak, Beoordeling } from '@/lib/types';
+import type { Kerntaak, Beoordeling, Werkproces } from '@/lib/types';
 import { Users, ClipboardList, GraduationCap, FileWarning } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
@@ -72,6 +72,23 @@ function LoggedInDashboard() {
     filteredBeoordelingen.reduce((acc, b) => acc + b.eindcijfer, 0) /
     (filteredBeoordelingen.length || 1)
   ).toFixed(1);
+
+  const getWerkprocesDisplayName = (werkproces: Werkproces, kerntaak: Kerntaak) => {
+    const werkprocesNummer = werkproces.id.split('-').pop();
+    const kerntaakNummer = kerntaak.id.replace('K', '').replace('P2-', '');
+    return `${werkprocesNummer} ${werkproces.naam} (${kerntaak.naam.replace('Kerntaak ', '')})`;
+  }
+
+  const findWerkprocesAndKerntaak = (werkprocesId: string) => {
+    for (const kerntaak of mockKerntaken) {
+        const werkproces = kerntaak.werkprocessen.find(wp => wp.id === werkprocesId);
+        if (werkproces) {
+            return { werkproces, kerntaak };
+        }
+    }
+    return { werkproces: undefined, kerntaak: undefined };
+  }
+
 
   return (
      <div className="grid flex-1 items-start gap-4 md:gap-8">
@@ -151,15 +168,16 @@ function LoggedInDashboard() {
                     const student = mockStudenten.find(
                       (s) => s.id === beoordeling.studentId
                     );
-                    const werkproces = mockKerntaken
-                      .flatMap((kt) => kt.werkprocessen)
-                      .find((wp) => wp.id === beoordeling.werkprocesId);
+                    const { werkproces, kerntaak } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
+                    
                     return (
                       <TableRow key={beoordeling.id}>
                         <TableCell className="font-medium">
                           {student?.naam}
                         </TableCell>
-                        <TableCell>{werkproces?.naam}</TableCell>
+                        <TableCell>
+                          {werkproces && kerntaak ? getWerkprocesDisplayName(werkproces, kerntaak) : 'Onbekend'}
+                        </TableCell>
                         <TableCell>
                            <Badge variant={getStatusVariant(beoordeling.status)}>
                               {beoordeling.status}

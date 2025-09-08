@@ -13,8 +13,16 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { mockKerntaken } from '@/lib/data';
+import { Werkproces } from '@/lib/types';
 
 export default function WerkprocessenPage() {
+  
+  const getWerkprocesDisplayName = (werkproces: Werkproces, kerntaakNaam: string) => {
+    const werkprocesNummer = werkproces.id.split('-').pop();
+    const kerntaakNummer = kerntaakNaam.replace('Kerntaak ', '');
+    return `${werkprocesNummer} ${werkproces.naam} (${kerntaakNummer})`;
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center">
@@ -43,7 +51,7 @@ export default function WerkprocessenPage() {
                         className="flex items-center justify-between rounded-md border p-4"
                       >
                         <div>
-                          <p className="font-medium">{werkproces.naam}</p>
+                          <p className="font-medium">{getWerkprocesDisplayName(werkproces, kerntaak.naam)}</p>
                           <p className="text-sm text-muted-foreground">
                             {werkproces.criteria.length} criteria
                           </p>

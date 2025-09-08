@@ -196,6 +196,13 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       router.push(`/studenten/${selectedStudentId}`);
     }
   }
+  
+  const getWerkprocesDisplayName = (wp: Werkproces & {kerntaakNaam: string}) => {
+    const werkprocesNummer = wp.id.split('-').pop();
+    const kerntaakNummer = wp.kerntaakNaam.replace('Kerntaak ', '');
+    return `${werkprocesNummer} ${wp.naam} (${kerntaakNummer})`;
+  }
+
 
   if (!user) {
      return (
@@ -269,7 +276,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             <SelectContent>
               {allWerkprocessen.map((wp) => (
                 <SelectItem key={wp.id} value={wp.id}>
-                  {wp.naam} ({wp.kerntaakNaam})
+                  {getWerkprocesDisplayName(wp)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -307,8 +314,8 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
               <CardHeader>
                  <div className="flex justify-between items-start">
                     <div>
-                        <CardTitle className="font-headline">{selectedWerkproces.naam}</CardTitle>
-                        <CardDescription>{selectedWerkproces.kerntaakNaam} - {selectedStudent.naam} - <span className="capitalize">{selectedExamenType}</span></CardDescription>
+                        <CardTitle className="font-headline">{getWerkprocesDisplayName(selectedWerkproces)}</CardTitle>
+                        <CardDescription>{selectedStudent.naam} - <span className="capitalize">{selectedExamenType}</span></CardDescription>
                     </div>
                     {existingBeoordeling && (
                          <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : existingBeoordeling.status === 'ingevoerd' ? 'success' : 'secondary'}>

@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
-import type { Beoordeling, ExamenType } from '@/lib/types';
+import type { Beoordeling, ExamenType, Werkproces } from '@/lib/types';
 
 type StudentProfilePageProps = {
   params: {
@@ -128,6 +128,12 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     )
   }
 
+  const getWerkprocesDisplayName = (werkproces: Werkproces, kerntaakNaam: string) => {
+    const werkprocesNummer = werkproces.id.split('-').pop();
+    const kerntaakNummer = kerntaakNaam.replace('Kerntaak ', '');
+    return `${werkprocesNummer} ${werkproces.naam} (${kerntaakNummer})`;
+  }
+
 
   return (
     <div className="space-y-6">
@@ -177,7 +183,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           key={werkproces.id}
                           className="flex flex-col space-y-3 p-4 rounded-md border bg-secondary/30"
                         >
-                          <p className="font-medium">{werkproces.naam}</p>
+                          <p className="font-medium">{getWerkprocesDisplayName(werkproces, kerntaak.naam)}</p>
                            <div className="space-y-2">
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={proefexamen} type="proefexamen" />
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={examen} type="examen" />
