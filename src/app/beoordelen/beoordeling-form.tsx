@@ -38,7 +38,8 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   const { toast } = useToast();
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(studentIdParam);
   const [selectedWerkprocesId, setSelectedWerkprocesId] = useState<string | undefined>(werkprocesIdParam);
-  
+  const [mode, setMode] = useState<Mode>('eigen');
+  const [scores, setScores] = useState<Scores>({});
   const [opmerking, setOpmerking] = useState('');
   
   const individueleBeoordelingen = useMemo(() => {
@@ -60,22 +61,12 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   }, [selectedStudentId, selectedWerkprocesId]);
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
-  // Set initial mode based on whether a joint assessment already exists or can be started.
-  const [mode, setMode] = useState<Mode>(canDoJointAssessment || gezamenlijkeBeoordeling ? 'samen' : 'eigen');
-  const [scores, setScores] = useState<Scores>({});
-  
-  const existingBeoordeling = useMemo(() => {
-    if (!user) return undefined;
-    return mode === 'eigen' 
-      ? individueleBeoordelingen.find(b => b.beoordelaarIds.includes(user.id))
-      : gezamenlijkeBeoordeling;
-  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, user]);
 
   useEffect(() => {
     // When selections change, determine the best mode to be in.
     const newMode = canDoJointAssessment || gezamenlijkeBeoordeling ? 'samen' : 'eigen';
     setMode(newMode);
-  }, [selectedStudentId, selectedWerkprocesId, canDoJointAssessment, gezamenlijkeBeoordeling]);
+  }, [canDoJointAssessment, gezamenlijkeBeoordeling]);
 
   useEffect(() => {
     setSelectedStudentId(studentIdParam);
@@ -84,6 +75,13 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   useEffect(() => {
     setSelectedWerkprocesId(werkprocesIdParam);
   }, [werkprocesIdParam]);
+
+  const existingBeoordeling = useMemo(() => {
+    if (!user) return undefined;
+    return mode === 'eigen' 
+      ? individueleBeoordelingen.find(b => b.beoordelaarIds.includes(user.id))
+      : gezamenlijkeBeoordeling;
+  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, user]);
   
   useEffect(() => {
     if (existingBeoordeling) {
@@ -402,3 +400,5 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     </div>
   );
 }
+
+    
