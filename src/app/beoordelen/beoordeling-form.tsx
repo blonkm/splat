@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -26,23 +26,27 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
 import type { Student, Werkproces, Criterium, Beoordeling } from '@/lib/types';
-import { FileWarning, CheckCircle, Users, User } from 'lucide-react';
+import { FileWarning, CheckCircle, Users, User, AlertTriangle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import Link from 'next/link';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 
 type Scores = { [criteriumId: string]: number };
 type Mode = 'eigen' | 'samen';
 
-export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: { studentIdParam?: string, werkprocesIdParam?: string }) {
+export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const { toast } = useToast();
 
   const selectedStudentId = studentIdParam;
   const selectedWerkprocesId = werkprocesIdParam;
+  const mode = modeParam;
   
-  const [mode, setMode] = useState<Mode>('eigen');
   const [scores, setScores] = useState<Scores>({});
   const [opmerking, setOpmerking] = useState('');
   
@@ -65,15 +69,6 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   }, [selectedStudentId, selectedWerkprocesId]);
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
-
-  // This effect correctly sets the initial mode when selections change.
-  useEffect(() => {
-    if (gezamenlijkeBeoordeling || canDoJointAssessment) {
-      setMode('samen');
-    } else {
-      setMode('eigen');
-    }
-  }, [gezamenlijkeBeoordeling, canDoJointAssessment, selectedStudentId, selectedWerkprocesId]);
   
   const existingBeoordeling = useMemo(() => {
     if (!user) return undefined;
@@ -91,7 +86,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       setScores({});
       setOpmerking('');
     }
-  }, [mode, existingBeoordeling]);
+  }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId]); // Reset scores when selection changes
 
   const allWerkprocessen = useMemo(
     () => mockKerntaken.flatMap((kt) => kt.werkprocessen.map(wp => ({...wp, kerntaakNaam: kt.naam}))),
@@ -108,20 +103,13 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     [selectedWerkprocesId]
   );
   
-  const handleStudentChange = (studentId: string) => {
+  const handleSelectionChange = (key: 'studentId' | 'werkprocesId', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set('studentId', studentId);
-    if(selectedWerkprocesId) params.set('werkprocesId', selectedWerkprocesId);
-    else params.delete('werkprocesId');
-    router.push(`/beoordelen?${params.toString()}`);
-  }
-  
-  const handleWerkprocesChange = (werkprocesId: string) => {
-     const params = new URLSearchParams(searchParams.toString());
-     if(selectedStudentId) params.set('studentId', selectedStudentId);
-     else params.delete('studentId');
-     params.set('werkprocesId', werkprocesId);
-     router.push(`/beoordelen?${params.toString()}`);
+    params.set(key, value);
+    if (key === 'studentId') {
+      params.delete('werkprocesId'); // Reset werkproces when student changes
+    }
+    router.push(`${pathname}?${params.toString()}`);
   }
 
   const handleScoreChange = (criteriumId: string, value: string) => {
@@ -145,6 +133,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   }, [scores, selectedWerkproces]);
 
   const canSubmit = selectedStudent && selectedWerkproces && selectedWerkproces.criteria.length > 0 && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
+  const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
     if (!canSubmit || !user) return;
@@ -161,7 +150,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
         maxScore,
         eindcijfer,
         datum: new Date().toISOString(),
-        type: mode === 'eigen' ? 'individueel' : 'gezamenlijk',
+        type: mode,
         status: mode === 'eigen' ? 'concept' : 'definitief',
         opmerking: mode === 'samen' ? opmerking : undefined,
     };
@@ -202,35 +191,55 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
 
   if (!user) {
      return (
-       <Card className="flex items-center justify-center h-96">
-        <CardContent className="text-center text-muted-foreground p-6">
-            <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-            <p className="mt-4">Log in om een beoordeling te starten.</p>
+       <Card>
+        <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
+            <div>
+                <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+                <p className="mt-4">Log in om een beoordeling te starten.</p>
+            </div>
         </CardContent>
       </Card>
     )
   }
   
-  const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
-
   const [b1, b2] = individueleBeoordelingen;
   const beoordelaar1 = b1 ? mockBeoordelaars.find(b => b.id === b1.beoordelaarIds[0]) : undefined;
   const beoordelaar2 = b2 ? mockBeoordelaars.find(b => b.id === b2.beoordelaarIds[0]) : undefined;
 
+  const pageTitle = mode === 'eigen' ? "Eigen Beoordeling" : "Gezamenlijke Beoordeling";
+  const pageDescription = mode === 'eigen' 
+    ? "Voer een individuele beoordeling in voor een student."
+    : "Vergelijk de individuele scores en stel de definitieve beoordeling vast.";
+
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-lg font-semibold md:text-2xl font-headline">
-            Beoordeling
-        </h1>
-        <p className="text-muted-foreground">
-          Selecteer een student en werkproces om een beoordeling te starten, te bewerken of gezamenlijk af te ronden.
-        </p>
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+            <h1 className="text-lg font-semibold md:text-2xl font-headline">
+                {pageTitle}
+            </h1>
+            <p className="text-muted-foreground">
+                {pageDescription}
+            </p>
+        </div>
+        <div className="flex gap-2">
+            <Button variant={mode === 'eigen' ? 'default' : 'outline'} asChild>
+                <Link href={`/beoordelen/eigen?${searchParams.toString()}`}>
+                    <User className="mr-2 h-4 w-4" /> Eigen
+                </Link>
+            </Button>
+            <Button variant={mode === 'samen' ? 'default' : 'outline'} asChild>
+                <Link href={`/beoordelen/gezamenlijk?${searchParams.toString()}`}>
+                    <Users className="mr-2 h-4 w-4" /> Gezamenlijk
+                </Link>
+            </Button>
+        </div>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="student-select">Student</Label>
-          <Select value={selectedStudentId} onValueChange={handleStudentChange} disabled={isFinalized}>
+          <Select value={selectedStudentId} onValueChange={(v) => handleSelectionChange('studentId', v)} disabled={isFinalized}>
             <SelectTrigger id="student-select">
               <SelectValue placeholder="Selecteer een student..." />
             </SelectTrigger>
@@ -245,14 +254,14 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
         </div>
         <div>
           <Label htmlFor="werkproces-select">Werkproces</Label>
-          <Select value={selectedWerkprocesId} onValueChange={handleWerkprocesChange} disabled={!selectedStudentId || isFinalized}>
+          <Select value={selectedWerkprocesId} onValueChange={(v) => handleSelectionChange('werkprocesId', v)} disabled={!selectedStudentId || isFinalized}>
             <SelectTrigger id="werkproces-select">
               <SelectValue placeholder="Selecteer een werkproces..." />
             </SelectTrigger>
             <SelectContent>
               {allWerkprocessen.map((wp) => (
                 <SelectItem key={wp.id} value={wp.id}>
-                  {wp.naam}
+                  {wp.naam} ({wp.kerntaakNaam})
                 </SelectItem>
               ))}
             </SelectContent>
@@ -262,18 +271,15 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       
       {selectedWerkproces && selectedStudent ? (
         <>
-        <div className="flex gap-2">
-            <Button variant={mode === 'eigen' ? 'default' : 'outline'} onClick={() => setMode('eigen')} disabled={isFinalized}>
-                <User className="mr-2 h-4 w-4" />
-                Eigen Beoordeling
-            </Button>
-             <Button variant={mode === 'samen' ? 'default' : 'outline'} onClick={() => setMode('samen')} disabled={!canDoJointAssessment || isFinalized}>
-                <Users className="mr-2 h-4 w-4" />
-                Samen Beoordelen
-                {!canDoJointAssessment && <span className="text-xs ml-2 opacity-70">(Nog niet beschikbaar)</span>}
-            </Button>
-        </div>
-
+        {mode === 'samen' && !canDoJointAssessment && (
+            <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Gezamenlijke Beoordeling Niet Mogelijk</AlertTitle>
+                <AlertDescription>
+                    Er moeten eerst twee individuele beoordelingen zijn ingevoerd voordat u een gezamenlijke beoordeling kunt starten. Er zijn momenteel {individueleBeoordelingen.length} individuele beoordeling(en).
+                </AlertDescription>
+            </Alert>
+        )}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
           <div className="md:col-span-2 space-y-4">
             <Card>
@@ -281,7 +287,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                  <div className="flex justify-between items-start">
                     <div>
                         <CardTitle className="font-headline">{selectedWerkproces.naam}</CardTitle>
-                        <CardDescription>{selectedWerkproces.kerntaakNaam} - {mode === 'eigen' ? 'Eigen beoordeling' : 'Gezamenlijke beoordeling'}</CardDescription>
+                        <CardDescription>{selectedWerkproces.kerntaakNaam} - {selectedStudent.naam}</CardDescription>
                     </div>
                     {existingBeoordeling && (
                          <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : existingBeoordeling.status === 'ingevoerd' ? 'success' : 'secondary'}>
@@ -292,7 +298,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
               </CardHeader>
             </Card>
 
-            {mode === 'samen' && (
+            {mode === 'samen' && canDoJointAssessment && (
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-lg font-headline">Scores van Beoordelaars</CardTitle>
@@ -324,7 +330,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                     </div>
                   )}
 
-                  {mode === 'samen' && b1 && b2 && beoordelaar1 && beoordelaar2 && (
+                  {mode === 'samen' && canDoJointAssessment && b1 && b2 && beoordelaar1 && beoordelaar2 && (
                     <div className="space-y-4">
                         <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
                         <div className="grid gap-6 md:grid-cols-3">
@@ -355,11 +361,10 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                         </div>
                     </div>
                   )}
-
                 </CardContent>
               </Card>
             ))}
-            {mode === 'samen' && (
+            {mode === 'samen' && canDoJointAssessment && (
                 <Card>
                     <CardHeader>
                         <Label htmlFor="opmerking" className="font-headline">Gezamenlijke Opmerking</Label>
@@ -389,7 +394,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-2">
-                <Button className="w-full" disabled={!canSubmit || (mode === 'samen' && isFinalized)} onClick={handleSave}>
+                <Button className="w-full" disabled={!canSubmit || (mode === 'samen' && !canDoJointAssessment) || isFinalized} onClick={handleSave}>
                   {mode === 'eigen' ? 'Concept Opslaan' : 'Definitief Opslaan'}
                 </Button>
                 
@@ -405,14 +410,14 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
         </div>
         </>
       ) : (
-        <Card className="flex items-center justify-center h-64">
-          <CardContent className="text-center text-muted-foreground p-6">
-              <p>Selecteer een student en een werkproces om te beginnen.</p>
+        <Card>
+          <CardContent className="flex items-center justify-center h-64 text-center text-muted-foreground p-6">
+              <div>
+                <p>Selecteer een student en een werkproces om te beginnen.</p>
+              </div>
           </CardContent>
         </Card>
       )}
     </div>
   );
 }
-
-    

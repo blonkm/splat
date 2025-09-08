@@ -1,55 +1,67 @@
 
-import { Suspense } from 'react';
-import BeoordelingForm from './beoordeling-form';
-import { Skeleton } from '@/components/ui/skeleton';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Users, User } from 'lucide-react';
 
-function BeoordelingFormSkeleton() {
-    return (
-        <div className="space-y-6">
-            <div className="space-y-2">
-                <Skeleton className="h-8 w-1/2" />
-                <Skeleton className="h-5 w-3/4" />
-            </div>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-                <div className="md:col-span-2 space-y-4">
-                    <Skeleton className="h-24 w-full" />
-                    <Skeleton className="h-24 w-full" />
-                    <Skeleton className="h-24 w-full" />
-                </div>
-                <div className="sticky top-20">
-                    <Skeleton className="h-64 w-full" />
-                </div>
-            </div>
-        </div>
-    )
-}
-
-export default function BeoordelenPage({
-  searchParams,
-}: {
-  searchParams: { [key: string]: string | string[] | undefined };
-}) {
-  const studentId =
-    typeof searchParams.studentId === 'string'
-      ? searchParams.studentId
-      : undefined;
-  const werkprocesId =
-    typeof searchParams.werkprocesId === 'string'
-      ? searchParams.werkprocesId
-      : undefined;
-
+export default function BeoordelenHubPage() {
   return (
-    <Suspense fallback={<BeoordelingFormSkeleton />}>
-      <BeoordelingForm
-        studentIdParam={studentId}
-        werkprocesIdParam={werkprocesId}
-      />
-    </Suspense>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold md:text-2xl font-headline">Beoordelen</h1>
+        <p className="text-muted-foreground">
+          Kies het type beoordeling dat je wilt starten.
+        </p>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline flex items-center gap-2">
+              <User className="h-6 w-6 text-primary" />
+              Eigen Beoordeling
+            </CardTitle>
+            <CardDescription>
+              Voer een individuele beoordeling in voor een student. Dit is de eerste stap in het beoordelingsproces.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full">
+              <Link href="/beoordelen/eigen">Start Eigen Beoordeling</Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline flex items-center gap-2">
+                <Users className="h-6 w-6 text-primary" />
+                Gezamenlijke Beoordeling
+            </CardTitle>
+            <CardDescription>
+              Start een gezamenlijke beoordeling nadat twee individuele beoordelingen zijn afgerond om tot een definitief cijfer te komen.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild className="w-full">
+               <Link href="/beoordelen/gezamenlijk">Start Gezamenlijke Beoordeling</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+       <Card className="bg-secondary border-dashed">
+         <CardHeader>
+            <CardTitle className="text-base font-semibold">Workflow</CardTitle>
+         </CardHeader>
+        <CardContent>
+          <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
+            <li>Twee beoordelaars voeren onafhankelijk van elkaar een 'Eigen Beoordeling' in.</li>
+            <li>Zodra beide 'Eigen Beoordelingen' compleet zijn, kan een 'Gezamenlijke Beoordeling' gestart worden.</li>
+            <li>Tijdens de 'Gezamenlijke Beoordeling' worden de scores vergeleken en wordt een definitief cijfer vastgesteld.</li>
+            <li>De examenfunctionaris markeert de definitieve beoordeling als 'Ingevoerd' in het systeem.</li>
+          </ol>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
-
-    

@@ -59,16 +59,18 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     return mockBeoordelingen.filter(
       (b) =>
         b.studentId === student.id &&
-        (b.beoordelaarIds.includes(user.id) || b.status === 'definitief' || b.status === 'ingevoerd')
+        (b.beoordelaarIds.includes(user.id) || b.type === 'gezamenlijk')
     );
   }, [user, student.id]);
   
   if (!user) {
     return (
-       <Card className="flex items-center justify-center h-96">
-        <CardContent className="text-center text-muted-foreground p-6">
-            <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-            <p className="mt-4">Log in om de studentgegevens te bekijken.</p>
+       <Card>
+        <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
+            <div>
+                <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+                <p className="mt-4">Log in om de studentgegevens te bekijken.</p>
+            </div>
         </CardContent>
       </Card>
     )
@@ -92,7 +94,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           </div>
         </div>
          <Button asChild>
-          <Link href={`/beoordelen?studentId=${student.id}`}>
+          <Link href={`/beoordelen/eigen?studentId=${student.id}`}>
             <PlusCircle className="mr-2 h-4 w-4" />
             Nieuwe Beoordeling
           </Link>
@@ -128,6 +130,13 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
 
                       const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
 
+                      const getButtonLink = () => {
+                          const params = `?studentId=${student.id}&werkprocesId=${werkproces.id}`;
+                          if (gezamenlijkeBeoordeling) return `/beoordelen/gezamenlijk${params}`;
+                          if (individueleBeoordelingen.length >= 2) return `/beoordelen/gezamenlijk${params}`;
+                          return `/beoordelen/eigen${params}`;
+                      }
+
                       return (
                         <li
                           key={werkproces.id}
@@ -135,8 +144,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                         >
                           <div>
                             <p className="font-medium">{werkproces.naam}</p>
-                            <p className="text-xs text-muted-foreground">
-                              {individueleBeoordelingen.length} individuele beoordeling(en)
+                             <p className="text-xs text-muted-foreground">
+                              {gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}
                             </p>
                           </div>
                           <div className="flex items-center gap-4 mt-2 sm:mt-0">
@@ -153,7 +162,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                               <Badge variant="outline" className="w-16 justify-center py-1 text-sm">N.v.t.</Badge>
                             )}
                              <Button asChild variant="outline" size="sm">
-                              <Link href={`/beoordelen?studentId=${student.id}&werkprocesId=${werkproces.id}`}>
+                              <Link href={getButtonLink()}>
                                 {displayBeoordeling ? 'Details' : 'Start Beoordeling'}
                               </Link>
                             </Button>

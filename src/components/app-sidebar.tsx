@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Settings,
   BookOpenCheck,
+  PlusCircle,
 } from "lucide-react";
 
 import {
@@ -25,6 +26,7 @@ import { Button } from "./ui/button";
 const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
   { href: "/studenten", label: "Studenten", icon: Users },
+  { href: "/beoordelen", label: "Beoordelen", icon: BookOpenCheck },
   { href: "/werkprocessen", label: "Werkprocessen", icon: ClipboardList },
   { href: "/instellingen", label: "Instellingen", icon: Settings },
 ];
@@ -32,6 +34,10 @@ const menuItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const isActive = (href: string) => {
+    // Special case for /beoordelen to match its sub-paths
+    if (href === "/beoordelen") {
+      return pathname.startsWith("/beoordelen");
+    }
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   };
 
@@ -60,9 +66,9 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter>
         <Button asChild>
-          <Link href="/beoordelen">
-            <BookOpenCheck className="mr-2 h-4 w-4" />
-            Start Beoordeling
+          <Link href="/beoordelen/eigen">
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Nieuwe Beoordeling
           </Link>
         </Button>
       </SidebarFooter>
