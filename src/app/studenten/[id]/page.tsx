@@ -1,6 +1,8 @@
+'use client';
+
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -11,6 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
+import { useAuth } from '@/hooks/use-auth';
+import { useMemo } from 'react';
 
 type StudentProfilePageProps = {
   params: {
@@ -25,11 +29,38 @@ const getGradeColor = (grade: number) => {
 };
 
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
+  const { user } = useAuth();
+  
   const student = mockStudenten.find((s) => s.id === params.id);
 
   if (!student) {
     notFound();
   }
+
+  const studentBeoordelingen = useMemo(() => {
+    if (!user) return [];
+     if (user.rol === 'examenfunctionaris') {
+      return mockBeoordelingen.filter(b => b.studentId === student.id);
+    }
+    // For docent, show own assessments + final assessments from others
+    return mockBeoordelingen.filter(
+      (b) =>
+        b.studentId === student.id &&
+        (b.beoordelaarId === user.id || b.status === 'definitief')
+    );
+  }, [user, student.id]);
+  
+  if (!user) {
+    return (
+       <Card className="flex items-center justify-center h-96">
+        <CardContent className="text-center text-muted-foreground p-6">
+            <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+            <p className="mt-4">Log in om de studentgegevens te bekijken.</p>
+        </CardContent>
+      </Card>
+    )
+  }
+
 
   return (
     <div className="space-y-6">
@@ -72,10 +103,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {kerntaak.werkprocessen.map((werkproces) => {
-                      const beoordeling = mockBeoordelingen.find(
-                        (b) =>
-                          b.studentId === student.id &&
-                          b.werkprocesId === werkproces.id
+                      const beoordeling = studentBeoordelingen.find(
+                        (b) => b.werkprocesId === werkproces.id
                       );
 
                       return (
@@ -91,9 +120,14 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           </div>
                           <div className="flex items-center gap-4 mt-2 sm:mt-0">
                             {beoordeling ? (
-                              <Badge variant={getGradeColor(beoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
-                                {beoordeling.eindcijfer.toFixed(1)}
-                              </Badge>
+                              <>
+                                <Badge variant={beoordeling.status === 'definitief' ? 'default' : 'secondary'} className="w-20 justify-center">
+                                  {beoordeling.status}
+                                </Badge>
+                                <Badge variant={getGradeColor(beoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
+                                  {beoordeling.eindcijfer.toFixed(1)}
+                                </Badge>
+                              </>
                             ) : (
                               <Badge variant="outline" className="w-16 justify-center py-1 text-sm">N.v.t.</Badge>
                             )}

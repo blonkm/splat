@@ -27,8 +27,10 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
-import type { Kerntaak } from '@/lib/types';
-import { Users, ClipboardList, GraduationCap } from 'lucide-react';
+import type { Kerntaak, Beoordeling } from '@/lib/types';
+import { Users, ClipboardList, GraduationCap, FileWarning } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
+import { useMemo } from 'react';
 
 const getGradeColor = (grade: number) => {
   if (grade < 5.5) return 'destructive';
@@ -42,14 +44,24 @@ const chartData = mockKerntaken.map((kerntaak: Kerntaak) => ({
   'Onvoldoendes': Math.floor(Math.random() * 5),
 }));
 
-export default function Dashboard() {
+function LoggedInDashboard() {
+  const { user } = useAuth();
+  
+  const filteredBeoordelingen = useMemo(() => {
+    if (!user) return [];
+    if (user.rol === 'examenfunctionaris') {
+      return mockBeoordelingen;
+    }
+    return mockBeoordelingen.filter(b => b.beoordelaarId === user.id);
+  }, [user]);
+
   const averageGrade = (
-    mockBeoordelingen.reduce((acc, b) => acc + b.eindcijfer, 0) /
-    mockBeoordelingen.length
+    filteredBeoordelingen.reduce((acc, b) => acc + b.eindcijfer, 0) /
+    (filteredBeoordelingen.length || 1)
   ).toFixed(1);
 
   return (
-    <div className="grid flex-1 items-start gap-4 md:gap-8">
+     <div className="grid flex-1 items-start gap-4 md:gap-8">
       <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -87,16 +99,16 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
-              Gemiddeld Cijfer
+              Mijn Gemiddeld Cijfer
             </CardTitle>
             <GraduationCap className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {averageGrade}
+              {filteredBeoordelingen.length > 0 ? averageGrade : 'N/A'}
             </div>
             <p className="text-xs text-muted-foreground">
-              Gebaseerd op {mockBeoordelingen.length} beoordelingen
+              Gebaseerd op {filteredBeoordelingen.length} beoordelingen
             </p>
           </CardContent>
         </Card>
@@ -104,9 +116,9 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 md:gap-8">
         <Card>
           <CardHeader>
-            <CardTitle className="font-headline">Recente Beoordelingen</CardTitle>
+            <CardTitle className="font-headline">Mijn Recente Beoordelingen</CardTitle>
             <CardDescription>
-              De laatste 5 beoordelingen die zijn ingevoerd.
+              De laatste 5 beoordelingen die jij hebt ingevoerd.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -115,11 +127,12 @@ export default function Dashboard() {
                 <TableRow>
                   <TableHead>Student</TableHead>
                   <TableHead>Werkproces</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Cijfer</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mockBeoordelingen
+                {filteredBeoordelingen
                   .slice(0, 5)
                   .map((beoordeling) => {
                     const student = mockStudenten.find(
@@ -134,6 +147,11 @@ export default function Dashboard() {
                           {student?.naam}
                         </TableCell>
                         <TableCell>{werkproces?.naam}</TableCell>
+                        <TableCell>
+                           <Badge variant={beoordeling.status === 'definitief' ? 'default' : 'secondary'}>
+                              {beoordeling.status}
+                            </Badge>
+                        </TableCell>
                         <TableCell className="text-right">
                           <Badge
                             variant={getGradeColor(beoordeling.eindcijfer)}
@@ -153,7 +171,7 @@ export default function Dashboard() {
           <CardHeader>
             <CardTitle className="font-headline">Resultaten per Kerntaak</CardTitle>
             <CardDescription>
-              Aantal voldoende en onvoldoende resultaten per kerntaak.
+              Aantal voldoende en onvoldoende resultaten per kerntaak (alle data).
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -189,5 +207,24 @@ export default function Dashboard() {
         </Card>
       </div>
     </div>
-  );
+  )
+}
+
+function LoggedOutDashboard() {
+  return (
+    <Card className="flex items-center justify-center h-96">
+      <CardContent className="text-center text-muted-foreground p-6">
+          <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+          <h2 className="mt-4 text-xl font-semibold">Welkom bij SPLAT</h2>
+          <p className="mt-2">Selecteer een gebruiker rechtsboven om in te loggen en te beginnen.</p>
+      </CardContent>
+    </Card>
+  )
+}
+
+
+export default function Dashboard() {
+  const { user } = useAuth();
+  
+  return user ? <LoggedInDashboard /> : <LoggedOutDashboard />;
 }

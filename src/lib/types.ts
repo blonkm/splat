@@ -27,6 +27,7 @@ export interface Beoordelaar {
   naam: string;
   organisatie: string;
   email: string;
+  rol: 'docent' | 'examenfunctionaris';
 }
 
 export interface Beoordeling {
@@ -39,4 +40,5 @@ export interface Beoordeling {
   maxScore: number;
   eindcijfer: number;
   datum: string;
+  status: 'concept' | 'definitief';
 }

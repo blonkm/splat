@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -19,24 +20,44 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { mockStudenten, mockKerntaken } from '@/lib/data';
-import type { Student, Werkproces, Criterium } from '@/lib/types';
 import { Separator } from '@/components/ui/separator';
+import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/use-auth';
+import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
+import type { Student, Werkproces, Criterium, Beoordeling } from '@/lib/types';
+import { FileWarning } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+
 
 type Scores = { [criteriumId: string]: number };
 
 export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: { studentIdParam?: string, werkprocesIdParam?: string }) {
+  const router = useRouter();
+  const { user } = useAuth();
+  const { toast } = useToast();
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(studentIdParam);
   const [selectedWerkprocesId, setSelectedWerkprocesId] = useState<string | undefined>(werkprocesIdParam);
   const [scores, setScores] = useState<Scores>({});
   
+  const existingBeoordeling = useMemo(() => {
+    if (!selectedStudentId || !selectedWerkprocesId) return undefined;
+    return mockBeoordelingen.find(
+      b => b.studentId === selectedStudentId && b.werkprocesId === selectedWerkprocesId
+    );
+  }, [selectedStudentId, selectedWerkprocesId]);
+
   useEffect(() => {
     setSelectedStudentId(studentIdParam);
   }, [studentIdParam]);
   
   useEffect(() => {
     setSelectedWerkprocesId(werkprocesIdParam);
-  }, [werkprocesIdParam]);
+    if(existingBeoordeling) {
+      setScores(existingBeoordeling.scores);
+    } else {
+      setScores({});
+    }
+  }, [werkprocesIdParam, existingBeoordeling]);
 
   const allWerkprocessen = useMemo(
     () => mockKerntaken.flatMap((kt) => kt.werkprocessen.map(wp => ({...wp, kerntaakNaam: kt.naam}))),
@@ -54,9 +75,10 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   );
   
   useEffect(() => {
-    // Reset scores when werkproces changes
-    setScores({});
-  }, [selectedWerkprocesId]);
+    if (!existingBeoordeling) {
+      setScores({});
+    }
+  }, [selectedWerkprocesId, existingBeoordeling]);
 
   const handleScoreChange = (criteriumId: string, value: string) => {
     setScores((prevScores) => ({
@@ -78,14 +100,58 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     return { totaalScore, maxScore, eindcijfer };
   }, [scores, selectedWerkproces]);
 
-  const canSubmit = selectedStudent && selectedWerkproces && Object.keys(scores).length === selectedWerkproces.criteria.length;
+  const canSubmit = selectedStudent && selectedWerkproces && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
+
+  const handleSave = (status: 'concept' | 'definitief') => {
+    if (!canSubmit || !user) return;
+
+    const newBeoordeling: Beoordeling = {
+        id: existingBeoordeling?.id || `B-${Date.now()}`,
+        studentId: selectedStudentId!,
+        werkprocesId: selectedWerkprocesId!,
+        beoordelaarId: user.id,
+        scores,
+        totaalScore,
+        maxScore,
+        eindcijfer,
+        datum: new Date().toISOString(),
+        status,
+    };
+    
+    const index = mockBeoordelingen.findIndex(b => b.id === newBeoordeling.id);
+    if(index > -1) {
+        mockBeoordelingen[index] = newBeoordeling;
+    } else {
+        mockBeoordelingen.unshift(newBeoordeling);
+    }
+    
+    toast({
+        title: "Beoordeling Opgeslagen",
+        description: `De beoordeling voor ${selectedStudent?.naam} is opgeslagen als ${status}.`,
+    });
+
+    router.push(`/studenten/${selectedStudentId}`);
+  };
+
+  if (!user) {
+     return (
+       <Card className="flex items-center justify-center h-96">
+        <CardContent className="text-center text-muted-foreground p-6">
+            <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+            <p className="mt-4">Log in om een beoordeling te starten.</p>
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-lg font-semibold md:text-2xl font-headline">Nieuwe Beoordeling</h1>
+        <h1 className="text-lg font-semibold md:text-2xl font-headline">
+            {existingBeoordeling ? 'Beoordeling Bewerken' : 'Nieuwe Beoordeling'}
+        </h1>
         <p className="text-muted-foreground">
-          Selecteer een student en werkproces om een beoordeling te starten.
+          Selecteer een student en werkproces om een beoordeling te starten of te bewerken.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -126,8 +192,17 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
           <div className="md:col-span-2 space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle className="font-headline">{selectedWerkproces.naam}</CardTitle>
-                <CardDescription>{selectedWerkproces.kerntaakNaam}</CardDescription>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="font-headline">{selectedWerkproces.naam}</CardTitle>
+                        <CardDescription>{selectedWerkproces.kerntaakNaam}</CardDescription>
+                    </div>
+                    {existingBeoordeling && (
+                         <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : 'secondary'}>
+                            {existingBeoordeling.status}
+                        </Badge>
+                    )}
+                </div>
               </CardHeader>
             </Card>
             {selectedWerkproces.criteria.map((criterium: Criterium, index: number) => (
@@ -171,10 +246,15 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                   <span className="font-bold text-3xl text-primary">{eindcijfer.toFixed(1)}</span>
                 </div>
               </CardContent>
-              <CardFooter>
-                <Button className="w-full" disabled={!canSubmit}>
-                  Beoordeling Opslaan
+              <CardFooter className="flex flex-col gap-2">
+                 <Button className="w-full" disabled={!canSubmit} onClick={() => handleSave('concept')}>
+                  Opslaan als Concept
                 </Button>
+                {user.rol === 'examenfunctionaris' && (
+                    <Button className="w-full" disabled={!canSubmit} onClick={() => handleSave('definitief')}>
+                        Markeer als Definitief
+                    </Button>
+                )}
               </CardFooter>
             </Card>
           </div>
