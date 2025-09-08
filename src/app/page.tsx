@@ -38,6 +38,19 @@ const getGradeColor = (grade: number) => {
   return 'default';
 };
 
+const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
+  switch (status) {
+    case 'concept':
+      return 'secondary';
+    case 'definitief':
+      return 'default';
+    case 'ingevoerd':
+      return 'success';
+    default:
+      return 'outline';
+  }
+}
+
 const chartData = mockKerntaken.map((kerntaak: Kerntaak) => ({
   name: kerntaak.naam,
   'Voldoendes': Math.floor(Math.random() * 15) + 5,
@@ -52,7 +65,7 @@ function LoggedInDashboard() {
     if (user.rol === 'examenfunctionaris') {
       return mockBeoordelingen;
     }
-    return mockBeoordelingen.filter(b => b.beoordelaarId === user.id);
+    return mockBeoordelingen.filter(b => b.beoordelaarIds.includes(user.id));
   }, [user]);
 
   const averageGrade = (
@@ -148,7 +161,7 @@ function LoggedInDashboard() {
                         </TableCell>
                         <TableCell>{werkproces?.naam}</TableCell>
                         <TableCell>
-                           <Badge variant={beoordeling.status === 'definitief' ? 'default' : 'secondary'}>
+                           <Badge variant={getStatusVariant(beoordeling.status)}>
                               {beoordeling.status}
                             </Badge>
                         </TableCell>

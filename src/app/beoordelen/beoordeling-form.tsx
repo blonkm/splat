@@ -23,9 +23,9 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
+import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
 import type { Student, Werkproces, Criterium, Beoordeling } from '@/lib/types';
-import { FileWarning } from 'lucide-react';
+import { FileWarning, CheckCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
 
@@ -41,8 +41,11 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   
   const existingBeoordeling = useMemo(() => {
     if (!selectedStudentId || !selectedWerkprocesId) return undefined;
+    // Find the definitive or entered assessment for this combo
     return mockBeoordelingen.find(
-      b => b.studentId === selectedStudentId && b.werkprocesId === selectedWerkprocesId
+      b => b.studentId === selectedStudentId && 
+           b.werkprocesId === selectedWerkprocesId && 
+           (b.status === 'definitief' || b.status === 'ingevoerd')
     );
   }, [selectedStudentId, selectedWerkprocesId]);
 
@@ -104,12 +107,24 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
 
   const handleSave = (status: 'concept' | 'definitief') => {
     if (!canSubmit || !user) return;
+    
+    let beoordelaarIds = [user.id];
+    
+    // For a final assessment, we simulate adding a second assessor.
+    if (status === 'definitief') {
+        const otherAssessors = mockBeoordelaars.filter(b => b.id !== user.id);
+        if (otherAssessors.length > 0) {
+            const secondAssessor = otherAssessors[Math.floor(Math.random() * otherAssessors.length)];
+            beoordelaarIds.push(secondAssessor.id);
+        }
+    }
+
 
     const newBeoordeling: Beoordeling = {
         id: existingBeoordeling?.id || `B-${Date.now()}`,
         studentId: selectedStudentId!,
         werkprocesId: selectedWerkprocesId!,
-        beoordelaarId: user.id,
+        beoordelaarIds,
         scores,
         totaalScore,
         maxScore,
@@ -132,6 +147,25 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
 
     router.push(`/studenten/${selectedStudentId}`);
   };
+  
+  const handleMarkAsEntered = () => {
+    if (!existingBeoordeling || user?.rol !== 'examenfunctionaris') return;
+    
+    const updatedBeoordeling: Beoordeling = {
+      ...existingBeoordeling,
+      status: 'ingevoerd'
+    };
+    
+    const index = mockBeoordelingen.findIndex(b => b.id === updatedBeoordeling.id);
+    if (index > -1) {
+      mockBeoordelingen[index] = updatedBeoordeling;
+      toast({
+        title: "Beoordeling Ingelogd",
+        description: `De beoordeling is gemarkeerd als ingevoerd in het SPL-systeem.`,
+      });
+      router.push(`/studenten/${selectedStudentId}`);
+    }
+  }
 
   if (!user) {
      return (
@@ -143,12 +177,14 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       </Card>
     )
   }
+  
+  const isFinalized = existingBeoordeling?.status === 'definitief' || existingBeoordeling?.status === 'ingevoerd';
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-lg font-semibold md:text-2xl font-headline">
-            {existingBeoordeling ? 'Beoordeling Bewerken' : 'Nieuwe Beoordeling'}
+            {existingBeoordeling ? 'Beoordeling Bewerken/Invoeren' : 'Nieuwe Beoordeling'}
         </h1>
         <p className="text-muted-foreground">
           Selecteer een student en werkproces om een beoordeling te starten of te bewerken.
@@ -157,7 +193,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <Label htmlFor="student-select">Student</Label>
-          <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
+          <Select value={selectedStudentId} onValueChange={setSelectedStudentId} disabled={isFinalized}>
             <SelectTrigger id="student-select">
               <SelectValue placeholder="Selecteer een student..." />
             </SelectTrigger>
@@ -172,7 +208,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
         </div>
         <div>
           <Label htmlFor="werkproces-select">Werkproces</Label>
-          <Select value={selectedWerkprocesId} onValueChange={setSelectedWerkprocesId}>
+          <Select value={selectedWerkprocesId} onValueChange={setSelectedWerkprocesId} disabled={isFinalized}>
             <SelectTrigger id="werkproces-select">
               <SelectValue placeholder="Selecteer een werkproces..." />
             </SelectTrigger>
@@ -198,7 +234,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                         <CardDescription>{selectedWerkproces.kerntaakNaam}</CardDescription>
                     </div>
                     {existingBeoordeling && (
-                         <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : 'secondary'}>
+                         <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : existingBeoordeling.status === 'ingevoerd' ? 'success' : 'secondary'}>
                             {existingBeoordeling.status}
                         </Badge>
                     )}
@@ -216,6 +252,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                       value={scores[criterium.id]?.toString()}
                       onValueChange={(value) => handleScoreChange(criterium.id, value)}
                       className="flex space-x-2 md:space-x-0 md:justify-between"
+                      disabled={isFinalized}
                     >
                       {[0, 1, 2, 3].map((val) => (
                         <div key={val} className="flex items-center space-x-2">
@@ -247,12 +284,17 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-2">
-                 <Button className="w-full" disabled={!canSubmit} onClick={() => handleSave('concept')}>
+                 <Button className="w-full" disabled={!canSubmit || isFinalized} onClick={() => handleSave('concept')}>
                   Opslaan als Concept
                 </Button>
-                {user.rol === 'examenfunctionaris' && (
-                    <Button className="w-full" disabled={!canSubmit} onClick={() => handleSave('definitief')}>
-                        Markeer als Definitief
+                <Button className="w-full" disabled={!canSubmit || isFinalized} onClick={() => handleSave('definitief')}>
+                    Opslaan als Definitief
+                </Button>
+                
+                {user.rol === 'examenfunctionaris' && existingBeoordeling?.status === 'definitief' && (
+                    <Button className="w-full" onClick={handleMarkAsEntered}>
+                        <CheckCircle className="mr-2 h-4 w-4" />
+                        Markeer als Ingevoerd
                     </Button>
                 )}
               </CardFooter>

@@ -34,11 +34,11 @@ export interface Beoordeling {
   id: string;
   studentId: string;
   werkprocesId: string;
-  beoordelaarId: string;
+  beoordelaarIds: string[]; // Changed from beoordelaarId to support multiple assessors
   scores: { [criteriumId: string]: number };
   totaalScore: number;
   maxScore: number;
   eindcijfer: number;
   datum: string;
-  status: 'concept' | 'definitief';
+  status: 'concept' | 'definitief' | 'ingevoerd'; // Added 'ingevoerd' status
 }

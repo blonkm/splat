@@ -28,6 +28,19 @@ const getGradeColor = (grade: number) => {
   return 'default';
 };
 
+const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
+  switch (status) {
+    case 'concept':
+      return 'secondary';
+    case 'definitief':
+      return 'default';
+    case 'ingevoerd':
+      return 'success';
+    default:
+      return 'outline';
+  }
+}
+
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
   const { user } = useAuth();
   
@@ -42,11 +55,11 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
      if (user.rol === 'examenfunctionaris') {
       return mockBeoordelingen.filter(b => b.studentId === student.id);
     }
-    // For docent, show own assessments + final assessments from others
+    // For docent, show own assessments + final/entered assessments from others
     return mockBeoordelingen.filter(
       (b) =>
         b.studentId === student.id &&
-        (b.beoordelaarId === user.id || b.status === 'definitief')
+        (b.beoordelaarIds.includes(user.id) || b.status === 'definitief' || b.status === 'ingevoerd')
     );
   }, [user, student.id]);
   
@@ -104,8 +117,9 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                   <ul className="space-y-4 pt-2">
                     {kerntaak.werkprocessen.map((werkproces) => {
                       const beoordeling = studentBeoordelingen.find(
-                        (b) => b.werkprocesId === werkproces.id
-                      );
+                        (b) => b.werkprocesId === werkproces.id && (b.status === 'definitief' || b.status === 'ingevoerd')
+                      ) || studentBeoordelingen.find(b => b.werkprocesId === werkproces.id);
+
 
                       return (
                         <li
@@ -121,7 +135,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           <div className="flex items-center gap-4 mt-2 sm:mt-0">
                             {beoordeling ? (
                               <>
-                                <Badge variant={beoordeling.status === 'definitief' ? 'default' : 'secondary'} className="w-20 justify-center">
+                                <Badge variant={getStatusVariant(beoordeling.status)} className="w-20 justify-center">
                                   {beoordeling.status}
                                 </Badge>
                                 <Badge variant={getGradeColor(beoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
@@ -133,7 +147,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                             )}
                              <Button asChild variant="outline" size="sm">
                               <Link href={`/beoordelen?studentId=${student.id}&werkprocesId=${werkproces.id}`}>
-                                {beoordeling ? 'Herbeoordelen' : 'Start Beoordeling'}
+                                {beoordeling ? 'Details' : 'Start Beoordeling'}
                               </Link>
                             </Button>
                           </div>
