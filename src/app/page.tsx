@@ -1,3 +1,193 @@
-export default function Home() {
-  return <></>;
+'use client';
+
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts';
+import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
+import type { Kerntaak } from '@/lib/types';
+import { Users, ClipboardList, GraduationCap } from 'lucide-react';
+
+const getGradeColor = (grade: number) => {
+  if (grade < 5.5) return 'destructive';
+  if (grade < 7) return 'secondary';
+  return 'default';
+};
+
+const chartData = mockKerntaken.map((kerntaak: Kerntaak) => ({
+  name: kerntaak.naam,
+  'Voldoendes': Math.floor(Math.random() * 15) + 5,
+  'Onvoldoendes': Math.floor(Math.random() * 5),
+}));
+
+export default function Dashboard() {
+  const averageGrade = (
+    mockBeoordelingen.reduce((acc, b) => acc + b.eindcijfer, 0) /
+    mockBeoordelingen.length
+  ).toFixed(1);
+
+  return (
+    <div className="grid flex-1 items-start gap-4 md:gap-8">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Totaal Studenten
+            </CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">
+              {mockStudenten.length}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              +2 nieuwe studenten deze maand
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Kerntaken</CardTitle>
+            <ClipboardList className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">
+              {mockKerntaken.length}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {
+                mockKerntaken.flatMap((kt) => kt.werkprocessen).length
+              }{' '}
+              werkprocessen
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Gemiddeld Cijfer
+            </CardTitle>
+            <GraduationCap className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold font-headline">
+              {averageGrade}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Gebaseerd op {mockBeoordelingen.length} beoordelingen
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 md:gap-8">
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline">Recente Beoordelingen</CardTitle>
+            <CardDescription>
+              De laatste 5 beoordelingen die zijn ingevoerd.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Student</TableHead>
+                  <TableHead>Werkproces</TableHead>
+                  <TableHead className="text-right">Cijfer</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {mockBeoordelingen
+                  .slice(0, 5)
+                  .map((beoordeling) => {
+                    const student = mockStudenten.find(
+                      (s) => s.id === beoordeling.studentId
+                    );
+                    const werkproces = mockKerntaken
+                      .flatMap((kt) => kt.werkprocessen)
+                      .find((wp) => wp.id === beoordeling.werkprocesId);
+                    return (
+                      <TableRow key={beoordeling.id}>
+                        <TableCell className="font-medium">
+                          {student?.naam}
+                        </TableCell>
+                        <TableCell>{werkproces?.naam}</TableCell>
+                        <TableCell className="text-right">
+                          <Badge
+                            variant={getGradeColor(beoordeling.eindcijfer)}
+                            className="w-10 justify-center"
+                          >
+                            {beoordeling.eindcijfer.toFixed(1)}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle className="font-headline">Resultaten per Kerntaak</CardTitle>
+            <CardDescription>
+              Aantal voldoende en onvoldoende resultaten per kerntaak.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart
+                data={chartData}
+                margin={{ top: 5, right: 20, left: -10, bottom: 5 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={12} />
+                <YAxis tickLine={false} axisLine={false} fontSize={12} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'hsl(var(--background))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: 'var(--radius)',
+                  }}
+                />
+                <Legend iconSize={10} wrapperStyle={{ fontSize: '0.8rem' }}/>
+                <Bar
+                  dataKey="Voldoendes"
+                  fill="hsl(var(--primary))"
+                  radius={[4, 4, 0, 0]}
+                />
+                <Bar
+                  dataKey="Onvoldoendes"
+                  fill="hsl(var(--destructive) / 0.5)"
+                  radius={[4, 4, 0, 0]}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
 }

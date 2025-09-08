@@ -1,0 +1,33 @@
+export interface Criterium {
+  id: string;
+  omschrijving: string;
+}
+
+export interface Werkproces {
+  id: string;
+  naam: string;
+  criteria: Criterium[];
+}
+
+export interface Kerntaak {
+  id: string;
+  naam: string;
+  werkprocessen: Werkproces[];
+}
+
+export interface Student {
+  id: string;
+  naam: string;
+  email: string;
+}
+
+export interface Beoordeling {
+  id: string;
+  studentId: string;
+  werkprocesId: string;
+  scores: { [criteriumId: string]: number };
+  totaalScore: number;
+  maxScore: number;
+  eindcijfer: number;
+  datum: string;
+}
