@@ -38,11 +38,9 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   const { toast } = useToast();
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(studentIdParam);
   const [selectedWerkprocesId, setSelectedWerkprocesId] = useState<string | undefined>(werkprocesIdParam);
-  const [scores, setScores] = useState<Scores>({});
+  
   const [opmerking, setOpmerking] = useState('');
-  const [mode, setMode] = useState<Mode>('eigen');
-
-  // Find existing assessments for the selected student/werkproces
+  
   const individueleBeoordelingen = useMemo(() => {
     if (!selectedStudentId || !selectedWerkprocesId) return [];
     return mockBeoordelingen.filter(
@@ -61,19 +59,23 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     );
   }, [selectedStudentId, selectedWerkprocesId]);
 
-  const existingBeoordeling = mode === 'eigen' 
-    ? individueleBeoordelingen.find(b => b.beoordelaarIds[0] === user?.id)
-    : gezamenlijkeBeoordeling;
-
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
+  const [mode, setMode] = useState<Mode>(canDoJointAssessment ? 'samen' : 'eigen');
+  const [scores, setScores] = useState<Scores>({});
+  
+  const existingBeoordeling = useMemo(() => {
+    return mode === 'eigen' 
+      ? individueleBeoordelingen.find(b => b.beoordelaarIds[0] === user?.id)
+      : gezamenlijkeBeoordeling;
+  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, user]);
 
   useEffect(() => {
-    if (canDoJointAssessment) {
+    if (canDoJointAssessment && mode !== 'samen') {
       setMode('samen');
-    } else {
+    } else if (!canDoJointAssessment && mode !== 'eigen') {
       setMode('eigen');
     }
-  }, [canDoJointAssessment]);
+  }, [canDoJointAssessment, mode]);
 
   useEffect(() => {
     setSelectedStudentId(studentIdParam);
@@ -88,6 +90,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       setScores(existingBeoordeling.scores);
       setOpmerking(existingBeoordeling.opmerking || '');
     } else {
+      // When switching modes or selections, reset scores if no existing assessment is found
       setScores({});
       setOpmerking('');
     }
