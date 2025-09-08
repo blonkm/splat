@@ -116,10 +116,17 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {kerntaak.werkprocessen.map((werkproces) => {
-                      const beoordeling = studentBeoordelingen.find(
-                        (b) => b.werkprocesId === werkproces.id && (b.status === 'definitief' || b.status === 'ingevoerd')
-                      ) || studentBeoordelingen.find(b => b.werkprocesId === werkproces.id);
+                       // Find the definitive joint assessment first
+                      const gezamenlijkeBeoordeling = studentBeoordelingen.find(
+                        (b) => b.werkprocesId === werkproces.id && b.type === 'gezamenlijk'
+                      );
 
+                      // If no joint assessment, find individual ones
+                      const individueleBeoordelingen = studentBeoordelingen.filter(
+                        (b) => b.werkprocesId === werkproces.id && b.type === 'individueel'
+                      );
+
+                      const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
 
                       return (
                         <li
@@ -129,17 +136,17 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           <div>
                             <p className="font-medium">{werkproces.naam}</p>
                             <p className="text-xs text-muted-foreground">
-                              {werkproces.criteria.length} criteria
+                              {individueleBeoordelingen.length} individuele beoordeling(en)
                             </p>
                           </div>
                           <div className="flex items-center gap-4 mt-2 sm:mt-0">
-                            {beoordeling ? (
+                            {displayBeoordeling ? (
                               <>
-                                <Badge variant={getStatusVariant(beoordeling.status)} className="w-20 justify-center">
-                                  {beoordeling.status}
+                                <Badge variant={getStatusVariant(displayBeoordeling.status)} className="w-20 justify-center">
+                                  {displayBeoordeling.status}
                                 </Badge>
-                                <Badge variant={getGradeColor(beoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
-                                  {beoordeling.eindcijfer.toFixed(1)}
+                                <Badge variant={getGradeColor(displayBeoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
+                                  {displayBeoordeling.eindcijfer.toFixed(1)}
                                 </Badge>
                               </>
                             ) : (
@@ -147,7 +154,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                             )}
                              <Button asChild variant="outline" size="sm">
                               <Link href={`/beoordelen?studentId=${student.id}&werkprocesId=${werkproces.id}`}>
-                                {beoordeling ? 'Details' : 'Start Beoordeling'}
+                                {displayBeoordeling ? 'Details' : 'Start Beoordeling'}
                               </Link>
                             </Button>
                           </div>

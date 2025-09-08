@@ -25,11 +25,12 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
 import type { Student, Werkproces, Criterium, Beoordeling } from '@/lib/types';
-import { FileWarning, CheckCircle } from 'lucide-react';
+import { FileWarning, CheckCircle, Users, User } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-
+import { Textarea } from '@/components/ui/textarea';
 
 type Scores = { [criteriumId: string]: number };
+type Mode = 'eigen' | 'samen';
 
 export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: { studentIdParam?: string, werkprocesIdParam?: string }) {
   const router = useRouter();
@@ -38,16 +39,41 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   const [selectedStudentId, setSelectedStudentId] = useState<string | undefined>(studentIdParam);
   const [selectedWerkprocesId, setSelectedWerkprocesId] = useState<string | undefined>(werkprocesIdParam);
   const [scores, setScores] = useState<Scores>({});
-  
-  const existingBeoordeling = useMemo(() => {
-    if (!selectedStudentId || !selectedWerkprocesId) return undefined;
-    // Find the definitive or entered assessment for this combo
+  const [opmerking, setOpmerking] = useState('');
+  const [mode, setMode] = useState<Mode>('eigen');
+
+  // Find existing assessments for the selected student/werkproces
+  const individueleBeoordelingen = useMemo(() => {
+    if (!selectedStudentId || !selectedWerkprocesId) return [];
+    return mockBeoordelingen.filter(
+      b => b.studentId === selectedStudentId && 
+           b.werkprocesId === selectedWerkprocesId && 
+           b.type === 'individueel'
+    );
+  }, [selectedStudentId, selectedWerkprocesId]);
+
+  const gezamenlijkeBeoordeling = useMemo(() => {
+     if (!selectedStudentId || !selectedWerkprocesId) return undefined;
     return mockBeoordelingen.find(
       b => b.studentId === selectedStudentId && 
            b.werkprocesId === selectedWerkprocesId && 
-           (b.status === 'definitief' || b.status === 'ingevoerd')
+           b.type === 'gezamenlijk'
     );
   }, [selectedStudentId, selectedWerkprocesId]);
+
+  const existingBeoordeling = mode === 'eigen' 
+    ? individueleBeoordelingen.find(b => b.beoordelaarIds[0] === user?.id)
+    : gezamenlijkeBeoordeling;
+
+  const canDoJointAssessment = individueleBeoordelingen.length >= 2;
+
+  useEffect(() => {
+    if (canDoJointAssessment) {
+      setMode('samen');
+    } else {
+      setMode('eigen');
+    }
+  }, [canDoJointAssessment]);
 
   useEffect(() => {
     setSelectedStudentId(studentIdParam);
@@ -55,12 +81,18 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
   
   useEffect(() => {
     setSelectedWerkprocesId(werkprocesIdParam);
-    if(existingBeoordeling) {
+  }, [werkprocesIdParam]);
+  
+  useEffect(() => {
+    if (existingBeoordeling) {
       setScores(existingBeoordeling.scores);
+      setOpmerking(existingBeoordeling.opmerking || '');
     } else {
       setScores({});
+      setOpmerking('');
     }
-  }, [werkprocesIdParam, existingBeoordeling]);
+  }, [mode, existingBeoordeling]);
+
 
   const allWerkprocessen = useMemo(
     () => mockKerntaken.flatMap((kt) => kt.werkprocessen.map(wp => ({...wp, kerntaakNaam: kt.naam}))),
@@ -77,12 +109,6 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     [selectedWerkprocesId]
   );
   
-  useEffect(() => {
-    if (!existingBeoordeling) {
-      setScores({});
-    }
-  }, [selectedWerkprocesId, existingBeoordeling]);
-
   const handleScoreChange = (criteriumId: string, value: string) => {
     setScores((prevScores) => ({
       ...prevScores,
@@ -105,32 +131,24 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
 
   const canSubmit = selectedStudent && selectedWerkproces && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
 
-  const handleSave = (status: 'concept' | 'definitief') => {
+  const handleSave = () => {
     if (!canSubmit || !user) return;
     
-    let beoordelaarIds = [user.id];
-    
-    // For a final assessment, we simulate adding a second assessor.
-    if (status === 'definitief') {
-        const otherAssessors = mockBeoordelaars.filter(b => b.id !== user.id);
-        if (otherAssessors.length > 0) {
-            const secondAssessor = otherAssessors[Math.floor(Math.random() * otherAssessors.length)];
-            beoordelaarIds.push(secondAssessor.id);
-        }
-    }
-
+    const beoordelaars = mode === 'eigen' ? [user.id] : individueleBeoordelingen.map(b => b.beoordelaarIds[0]);
 
     const newBeoordeling: Beoordeling = {
         id: existingBeoordeling?.id || `B-${Date.now()}`,
         studentId: selectedStudentId!,
         werkprocesId: selectedWerkprocesId!,
-        beoordelaarIds,
+        beoordelaarIds: beoordelaars,
         scores,
         totaalScore,
         maxScore,
         eindcijfer,
         datum: new Date().toISOString(),
-        status,
+        type: mode === 'eigen' ? 'individueel' : 'gezamenlijk',
+        status: mode === 'eigen' ? 'concept' : 'definitief',
+        opmerking: mode === 'samen' ? opmerking : undefined,
     };
     
     const index = mockBeoordelingen.findIndex(b => b.id === newBeoordeling.id);
@@ -142,17 +160,17 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     
     toast({
         title: "Beoordeling Opgeslagen",
-        description: `De beoordeling voor ${selectedStudent?.naam} is opgeslagen als ${status}.`,
+        description: `De beoordeling voor ${selectedStudent?.naam} is opgeslagen.`,
     });
 
     router.push(`/studenten/${selectedStudentId}`);
   };
   
   const handleMarkAsEntered = () => {
-    if (!existingBeoordeling || user?.rol !== 'examenfunctionaris') return;
+    if (!gezamenlijkeBeoordeling || user?.rol !== 'examenfunctionaris') return;
     
     const updatedBeoordeling: Beoordeling = {
-      ...existingBeoordeling,
+      ...gezamenlijkeBeoordeling,
       status: 'ingevoerd'
     };
     
@@ -178,16 +196,20 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
     )
   }
   
-  const isFinalized = existingBeoordeling?.status === 'definitief' || existingBeoordeling?.status === 'ingevoerd';
+  const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
+
+  const [b1, b2] = individueleBeoordelingen;
+  const beoordelaar1 = b1 ? mockBeoordelaars.find(b => b.id === b1.beoordelaarIds[0]) : undefined;
+  const beoordelaar2 = b2 ? mockBeoordelaars.find(b => b.id === b2.beoordelaarIds[0]) : undefined;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-lg font-semibold md:text-2xl font-headline">
-            {existingBeoordeling ? 'Beoordeling Bewerken/Invoeren' : 'Nieuwe Beoordeling'}
+            Beoordeling
         </h1>
         <p className="text-muted-foreground">
-          Selecteer een student en werkproces om een beoordeling te starten of te bewerken.
+          Selecteer een student en werkproces om een beoordeling te starten, te bewerken of gezamenlijk af te ronden.
         </p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -224,14 +246,27 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
       </div>
       
       {selectedWerkproces && selectedStudent ? (
+        <>
+        <div className="flex gap-2">
+            <Button variant={mode === 'eigen' ? 'default' : 'outline'} onClick={() => setMode('eigen')} disabled={isFinalized}>
+                <User className="mr-2 h-4 w-4" />
+                Eigen Beoordeling
+            </Button>
+             <Button variant={mode === 'samen' ? 'default' : 'outline'} onClick={() => setMode('samen')} disabled={!canDoJointAssessment || isFinalized}>
+                <Users className="mr-2 h-4 w-4" />
+                Samen Beoordelen
+                {!canDoJointAssessment && <span className="text-xs ml-2 opacity-70">(Nog niet beschikbaar)</span>}
+            </Button>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
           <div className="md:col-span-2 space-y-4">
             <Card>
               <CardHeader>
-                <div className="flex justify-between items-start">
+                 <div className="flex justify-between items-start">
                     <div>
                         <CardTitle className="font-headline">{selectedWerkproces.naam}</CardTitle>
-                        <CardDescription>{selectedWerkproces.kerntaakNaam}</CardDescription>
+                        <CardDescription>{selectedWerkproces.kerntaakNaam} - {mode === 'eigen' ? 'Eigen beoordeling' : 'Gezamenlijke beoordeling'}</CardDescription>
                     </div>
                     {existingBeoordeling && (
                          <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : existingBeoordeling.status === 'ingevoerd' ? 'success' : 'secondary'}>
@@ -241,30 +276,85 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                 </div>
               </CardHeader>
             </Card>
+
+            {mode === 'samen' && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg font-headline">Scores van Beoordelaars</CardTitle>
+                    </CardHeader>
+                </Card>
+            )}
+
             {selectedWerkproces.criteria.map((criterium: Criterium, index: number) => (
               <Card key={criterium.id}>
                 <CardContent className="pt-6">
+                 {mode === 'eigen' && (
                   <div className="grid gap-4 md:grid-cols-3 items-center">
-                    <div className="md:col-span-2">
-                        <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                      <div className="md:col-span-2">
+                          <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                      </div>
+                      <RadioGroup
+                        value={scores[criterium.id]?.toString()}
+                        onValueChange={(value) => handleScoreChange(criterium.id, value)}
+                        className="flex space-x-2 md:space-x-0 md:justify-between"
+                        disabled={isFinalized}
+                      >
+                        {[0, 1, 2, 3].map((val) => (
+                          <div key={val} className="flex items-center space-x-2">
+                            <RadioGroupItem value={val.toString()} id={`${criterium.id}-${val}`} />
+                            <Label htmlFor={`${criterium.id}-${val}`}>{val}</Label>
+                          </div>
+                        ))}
+                      </RadioGroup>
                     </div>
-                    <RadioGroup
-                      value={scores[criterium.id]?.toString()}
-                      onValueChange={(value) => handleScoreChange(criterium.id, value)}
-                      className="flex space-x-2 md:space-x-0 md:justify-between"
-                      disabled={isFinalized}
-                    >
-                      {[0, 1, 2, 3].map((val) => (
-                        <div key={val} className="flex items-center space-x-2">
-                          <RadioGroupItem value={val.toString()} id={`${criterium.id}-${val}`} />
-                          <Label htmlFor={`${criterium.id}-${val}`}>{val}</Label>
+                  )}
+
+                  {mode === 'samen' && b1 && b2 && beoordelaar1 && beoordelaar2 && (
+                    <div className="space-y-4">
+                        <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                        <div className="grid gap-6 md:grid-cols-3">
+                            <div className="flex flex-col space-y-2">
+                                <Label className="text-muted-foreground">{beoordelaar1.naam}</Label>
+                                <p className="font-bold text-xl">{b1.scores[criterium.id]}</p>
+                            </div>
+                             <div className="flex flex-col space-y-2">
+                                <Label className="text-muted-foreground">{beoordelaar2.naam}</Label>
+                                <p className="font-bold text-xl">{b2.scores[criterium.id]}</p>
+                            </div>
+                            <div>
+                                <Label>Definitieve Score</Label>
+                                 <RadioGroup
+                                    value={scores[criterium.id]?.toString()}
+                                    onValueChange={(value) => handleScoreChange(criterium.id, value)}
+                                    className="flex pt-2 space-x-2 md:space-x-0 md:justify-between"
+                                    disabled={isFinalized}
+                                >
+                                {[0, 1, 2, 3].map((val) => (
+                                    <div key={val} className="flex items-center space-x-2">
+                                    <RadioGroupItem value={val.toString()} id={`def-${criterium.id}-${val}`} />
+                                    <Label htmlFor={`def-${criterium.id}-${val}`}>{val}</Label>
+                                    </div>
+                                ))}
+                                </RadioGroup>
+                            </div>
                         </div>
-                      ))}
-                    </RadioGroup>
-                  </div>
+                    </div>
+                  )}
+
                 </CardContent>
               </Card>
             ))}
+            {mode === 'samen' && (
+                <Card>
+                    <CardHeader>
+                        <Label htmlFor="opmerking" className="font-headline">Gezamenlijke Opmerking</Label>
+                        <CardDescription>Voeg een opmerking toe om de definitieve scores toe te lichten.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Textarea id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
+                    </CardContent>
+                </Card>
+            )}
           </div>
           <div className="sticky top-20">
             <Card>
@@ -284,14 +374,11 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
                 </div>
               </CardContent>
               <CardFooter className="flex flex-col gap-2">
-                 <Button className="w-full" disabled={!canSubmit || isFinalized} onClick={() => handleSave('concept')}>
-                  Opslaan als Concept
-                </Button>
-                <Button className="w-full" disabled={!canSubmit || isFinalized} onClick={() => handleSave('definitief')}>
-                    Opslaan als Definitief
+                <Button className="w-full" disabled={!canSubmit || (mode === 'samen' && isFinalized)} onClick={handleSave}>
+                  {mode === 'eigen' ? 'Concept Opslaan' : 'Definitief Opslaan'}
                 </Button>
                 
-                {user.rol === 'examenfunctionaris' && existingBeoordeling?.status === 'definitief' && (
+                {user.rol === 'examenfunctionaris' && gezamenlijkeBeoordeling?.status === 'definitief' && (
                     <Button className="w-full" onClick={handleMarkAsEntered}>
                         <CheckCircle className="mr-2 h-4 w-4" />
                         Markeer als Ingevoerd
@@ -301,6 +388,7 @@ export default function BeoordelingForm({ studentIdParam, werkprocesIdParam }: {
             </Card>
           </div>
         </div>
+        </>
       ) : (
         <Card className="flex items-center justify-center h-64">
           <CardContent className="text-center text-muted-foreground p-6">
