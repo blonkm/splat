@@ -452,28 +452,60 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
                   {mode === 'samen' && canDoJointAssessment && b1 && b2 && beoordelaar1 && beoordelaar2 && (
                     <div className="space-y-4">
-                        <p className="font-medium flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
-                             {criterium.uitleg && (
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button type="button"><Info className="h-4 w-4 text-muted-foreground" /></button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="top" align="start" className="max-w-sm">
-                                        <p>{criterium.uitleg}</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            )}
-                        </p>
+                        <div className="font-medium flex items-center justify-between">
+                            <p className="flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
+                                {criterium.uitleg && (
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <button type="button"><Info className="h-4 w-4 text-muted-foreground" /></button>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top" align="start" className="max-w-sm">
+                                            <p>{criterium.uitleg}</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                )}
+                            </p>
+                           <Popover>
+                                <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+                                    <MessageSquare className="h-4 w-4" />
+                                </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-80">
+                                <div className="grid gap-4">
+                                    <div className="space-y-2">
+                                    <h4 className="font-medium leading-none">Opmerking Definitieve Beoordeling</h4>
+                                    <p className="text-sm text-muted-foreground">
+                                        Voeg een opmerking toe voor "{criterium.omschrijving}".
+                                    </p>
+                                    </div>
+                                    <Textarea
+                                    value={scores[criterium.id]?.opmerking || ''}
+                                    onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
+                                    disabled={isFinalized}
+                                    placeholder="Type uw opmerking hier."
+                                    />
+                                </div>
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+
                         <div className="grid gap-6 md:grid-cols-3">
-                            <div className="flex flex-col space-y-2">
+                            <div className="flex flex-col space-y-2 p-3 bg-secondary/50 rounded-md">
                                 <Label className="text-muted-foreground">{beoordelaar1.naam}</Label>
                                 <p className="font-bold text-xl">{b1.scores[criterium.id].score}</p>
+                                {b1.scores[criterium.id].opmerking && (
+                                    <p className="text-sm italic text-muted-foreground">"{b1.scores[criterium.id].opmerking}"</p>
+                                )}
                             </div>
-                             <div className="flex flex-col space-y-2">
+                             <div className="flex flex-col space-y-2 p-3 bg-secondary/50 rounded-md">
                                 <Label className="text-muted-foreground">{beoordelaar2.naam}</Label>
                                 <p className="font-bold text-xl">{b2.scores[criterium.id].score}</p>
+                                {b2.scores[criterium.id].opmerking && (
+                                    <p className="text-sm italic text-muted-foreground">"{b2.scores[criterium.id].opmerking}"</p>
+                                )}
                             </div>
-                            <div>
+                            <div className="flex flex-col justify-center">
                                 <Label>Definitieve Score</Label>
                                  <RadioGroup
                                     value={scores[criterium.id]?.score?.toString()}
