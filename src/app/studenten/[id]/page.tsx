@@ -62,8 +62,17 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
         if (gezamenlijkeBeoordeling || individueleBeoordelingen.length >= 2) {
              return `/beoordelen/gezamenlijk${params}`;
         }
+        if (individueleBeoordelingen.length > 0) {
+            return `/beoordelen/eigen${params}`;
+        }
         return `/beoordelen/eigen${params}`;
     }
+    
+    const getButtonText = () => {
+        if (displayBeoordeling) return 'Details';
+        return 'Start Beoordeling';
+    }
+
 
     return (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
@@ -111,7 +120,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                 )}
                 <Button asChild variant="outline" size="sm">
                     <Link href={getButtonLink()}>
-                        {displayBeoordeling ? 'Details' : 'Start Beoordeling'}
+                       {getButtonText()}
                     </Link>
                 </Button>
             </div>
