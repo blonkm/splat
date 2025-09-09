@@ -1,5 +1,9 @@
+
+'use client';
+
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -18,8 +22,65 @@ import {
 } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
 import { mockStudenten, mockBeoordelingen } from '@/lib/data';
+import { Student } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+type SortKey = 'naam' | 'progress';
+type SortDirection = 'ascending' | 'descending';
 
 export default function StudentenPage() {
+  const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
+
+  const studentsWithProgress = useMemo(() => {
+    return mockStudenten.map(student => {
+      const studentBeoordelingen = mockBeoordelingen.filter(
+        (b) => b.studentId === student.id
+      );
+      const progress =
+        studentBeoordelingen.length > 0
+          ? (studentBeoordelingen.filter((b) => b.eindcijfer >= 5.5).length /
+              studentBeoordelingen.length) *
+            100
+          : 0;
+      return { ...student, progress };
+    });
+  }, []);
+
+  const sortedStudents = useMemo(() => {
+    let sortableItems = [...studentsWithProgress];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        if (a[sortConfig.key] < b[sortConfig.key]) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (a[sortConfig.key] > b[sortConfig.key]) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [studentsWithProgress, sortConfig]);
+
+  const requestSort = (key: SortKey) => {
+    let direction: SortDirection = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+  
+  const getSortIndicator = (key: SortKey) => {
+    if (!sortConfig || sortConfig.key !== key) {
+      return <ArrowUpDown className="ml-2 h-4 w-4 opacity-50" />;
+    }
+    return sortConfig.direction === 'ascending' ? (
+      <ArrowUpDown className="ml-2 h-4 w-4" />
+    ) : (
+      <ArrowUpDown className="ml-2 h-4 w-4" />
+    );
+  };
+
   return (
     <>
       <div className="flex items-center">
@@ -37,34 +98,33 @@ export default function StudentenPage() {
         <CardHeader>
           <CardTitle>Overzicht Studenten</CardTitle>
           <CardDescription>
-            Een lijst van alle studenten in het systeem.
+            Een lijst van alle studenten in het systeem. Klik op de kolomkop om te sorteren.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Naam</TableHead>
+                <TableHead>
+                  <Button variant="ghost" onClick={() => requestSort('naam')} className="px-0">
+                    Naam
+                    {getSortIndicator('naam')}
+                  </Button>
+                </TableHead>
                 <TableHead className="hidden md:table-cell">Email</TableHead>
-                <TableHead>Voortgang</TableHead>
+                <TableHead>
+                  <Button variant="ghost" onClick={() => requestSort('progress')} className="px-0">
+                    Voortgang
+                    {getSortIndicator('progress')}
+                  </Button>
+                </TableHead>
                 <TableHead>
                   <span className="sr-only">Acties</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {mockStudenten.map((student) => {
-                const studentBeoordelingen = mockBeoordelingen.filter(
-                  (b) => b.studentId === student.id
-                );
-                const progress =
-                  studentBeoordelingen.length > 0
-                    ? (studentBeoordelingen.filter((b) => b.eindcijfer >= 5.5)
-                        .length /
-                        studentBeoordelingen.length) *
-                      100
-                    : 0;
-
+              {sortedStudents.map((student) => {
                 return (
                   <TableRow key={student.id}>
                     <TableCell className="font-medium">
@@ -77,13 +137,13 @@ export default function StudentenPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">
-                        <Progress value={progress} className="h-2 w-24" />
-                        <span className="text-xs text-muted-foreground">{Math.round(progress)}%</span>
+                        <Progress value={student.progress} className="h-2 w-24" />
+                        <span className="text-xs text-muted-foreground">{Math.round(student.progress)}%</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
                        <Button asChild variant="outline" size="sm">
-                          <Link href={`/beoordelen?studentId=${student.id}`}>Beoordeel</Link>
+                          <Link href={`/beoordelen/eigen?studentId=${student.id}`}>Beoordeel</Link>
                         </Button>
                     </TableCell>
                   </TableRow>
