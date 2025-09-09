@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
-import type { Beoordeling, ExamenType, Werkproces } from '@/lib/types';
+import type { Beoordeling, ExamenType, Werkproces, Kerntaak } from '@/lib/types';
 
 type StudentProfilePageProps = {
   params: {
@@ -57,6 +57,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
 
     const getButtonLink = () => {
         const params = `?studentId=${studentId}&werkprocesId=${werkprocesId}&examenType=${type}`;
+        if (!displayBeoordeling) return `/beoordelen/eigen${params}`;
         if (gezamenlijkeBeoordeling) return `/beoordelen/gezamenlijk${params}`;
         if (individueleBeoordelingen.length >= 2) return `/beoordelen/gezamenlijk${params}`;
         return `/beoordelen/eigen${params}`;
@@ -128,8 +129,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     )
   }
 
-  const getWerkprocesDisplayName = (werkproces: Werkproces) => {
-    return `${werkproces.id} ${werkproces.naam}`;
+  const getWerkprocesDisplayName = (wp: Werkproces, kt: Kerntaak) => {
+    return `${wp.id} ${wp.naam} (${kt.naam})`;
   }
 
 
@@ -181,7 +182,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           key={werkproces.id}
                           className="flex flex-col space-y-3 p-4 rounded-md border bg-secondary/30"
                         >
-                          <p className="font-medium">{getWerkprocesDisplayName(werkproces)}</p>
+                          <p className="font-medium">{getWerkprocesDisplayName(werkproces, kerntaak)}</p>
                            <div className="space-y-2">
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={proefexamen} type="proefexamen" />
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={examen} type="examen" />
