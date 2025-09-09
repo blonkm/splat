@@ -429,97 +429,83 @@ K3,W2,Corr2,T22-0001,T22-0001@my.epiaruba.com,Wu,Jason Huan Hou,AIT-3A,Performan
 K3,W2,Corr2,T22-0001,T22-0001@my.epiaruba.com,Wu,Jason Huan Hou,AIT-3A,Security,2
 K3,W2,Corr2,T22-0001,T22-0001@my.epiaruba.com,Wu,Jason Huan Hou,AIT-3A,Beheer,1
 K3,W2,Corr2,T22-0001,T22-0001@my.epiaruba.com,Wu,Jason Huan Hou,AIT-3A,Wijzigingen,3
-K3,W2,Corr2,T22-0001,T22-0001@my.epiaruba.com,Wu,Jason Huan Hou,AIT-3A,Doumenteren,2`;
+K3,W2,Corr2,T22-0001,T22-0001@my.epiaruba.com,Wu,Jason Huan Hou,AIT-3A,Doumenteren,2
+`;
 
-type HerkansingRecord = {
-    Kerntaak: string;
-    Werkproces: string;
-    Beoordelaar: 'Corr1' | 'Corr2';
-    Nummer: string;
-    Criterium: string;
-    Beoordeling: number;
+export let mockBeoordelingen: Beoordeling[] = [
+  // Existing mock data can be prepended here if needed
+];
+
+// Helper function to find a criterion by name, case-insensitively
+const findCriterion = (werkproces: any, criteriumName: string) => {
+    return werkproces.criteria.find((c: any) => c.omschrijving.toLowerCase() === criteriumName.toLowerCase());
 };
 
-function parseHerkansingen(data: string): HerkansingRecord[] {
-    const lines = data.trim().split('\n');
-    const headers = lines[0].split(',');
-    return lines.slice(1).map(line => {
-        const values = line.split(',');
-        return headers.reduce((obj, header, index) => {
-            const value = values[index];
-            if (header === 'Beoordeling') {
-                (obj as any)[header] = parseInt(value, 10);
-            } else {
-                 (obj as any)[header] = value;
-            }
-            return obj;
-        }, {} as HerkansingRecord);
-    });
-}
+// Main parsing logic
+const parseHerkansingen = () => {
+    const rows = herkansingenData.trim().split('\n').slice(1);
+    const assessments: { [key: string]: Beoordeling } = {};
+    const beoordelaarMap: { [key: string]: string } = {
+        'Corr1': 'dviolenus',
+        'Corr2': 'crelgin',
+    };
 
-function createBeoordelingenFromHerkansingen(records: HerkansingRecord[]): Beoordeling[] {
-    const grouped = new Map<string, HerkansingRecord[]>();
-
-    for (const record of records) {
-        const key = `${record.Nummer}-${record.Kerntaak}-${record.Werkproces}-${record.Beoordelaar}`;
-        if (!grouped.has(key)) {
-            grouped.set(key, []);
-        }
-        grouped.get(key)!.push(record);
-    }
-
-    const beoordelingen: Beoordeling[] = [];
-
-    for (const [key, group] of grouped.entries()) {
-        const firstRecord = group[0];
-        const werkprocesId = `${firstRecord.Kerntaak}-${firstRecord.Werkproces}`;
-        const kerntaak = mockKerntaken.find(k => k.id === firstRecord.Kerntaak);
-        const werkproces = kerntaak?.werkprocessen.find(w => w.id === werkprocesId);
-
-        if (!werkproces) {
-            console.warn(`Werkproces ${werkprocesId} not found for key ${key}`);
-            continue;
-        }
-
-        const scores: { [criteriumId: string]: number } = {};
-        for (const record of group) {
-            const criterium = werkproces.criteria.find(c => c.omschrijving === record.Criterium);
-            if (criterium) {
-                scores[criterium.id] = record.Beoordeling;
-            } else {
-                 console.warn(`Criterium ${record.Criterium} not found for werkproces ${werkprocesId}`);
-            }
-        }
-
-        const totaalScore = Object.values(scores).reduce((sum, val) => sum + val, 0);
-        const maxScore = werkproces.criteria.length * 3;
-        const eindcijfer = maxScore > 0 ? Math.min(10, Math.max(1, (totaalScore / maxScore) * 9 + 1)) : 1;
+    rows.forEach((row, i) => {
+        const [kerntaakId, werkprocesShortId, beoordelaarShort, studentId, email, , , , criteriumOmschrijving, scoreStr] = row.split(',');
         
-        const beoordelaarId = firstRecord.Beoordelaar === 'Corr1' ? 'dviolenus' : 'crelgin';
+        const werkprocesId = `${kerntaakId}-${werkprocesShortId}`;
+        const beoordelaarId = beoordelaarMap[beoordelaarShort];
+        
+        if (!beoordelaarId) return;
 
-        beoordelingen.push({
-            id: `B-herkansing-${key}-${Date.now()}-${Math.random()}`,
-            studentId: firstRecord.Nummer,
-            werkprocesId,
-            beoordelaarIds: [beoordelaarId],
-            scores,
-            totaalScore,
-            maxScore,
-            eindcijfer,
-            datum: new Date().toISOString(),
-            type: 'individueel',
-            examenType: 'herkansing',
-            status: 'concept',
-        });
-    }
+        const allWps = mockKerntaken.flatMap(kt => kt.werkprocessen);
+        const werkproces = allWps.find(wp => wp.id === werkprocesId);
+        
+        if (!werkproces) return;
 
-    return beoordelingen;
-}
+        const criterium = findCriterion(werkproces, criteriumOmschrijving);
+        if (!criterium) return;
+        
+        const score = parseInt(scoreStr, 10);
+        const key = `${studentId}-${werkprocesId}-${beoordelaarId}`;
 
+        if (!assessments[key]) {
+            assessments[key] = {
+                id: `H-${studentId}-${werkprocesId}-${beoordelaarId}`,
+                studentId,
+                werkprocesId,
+                beoordelaarIds: [beoordelaarId],
+                scores: {},
+                totaalScore: 0,
+                maxScore: 0,
+                eindcijfer: 0,
+                datum: new Date().toISOString(),
+                afnameDatum: new Date().toISOString(), // Defaulting to now
+                type: 'individueel',
+                status: 'definitief',
+                examenType: 'herkansing',
+                opmerking: 'Historische data van herkansing vorig schooljaar.',
+            };
+        }
 
-const parsedHerkansingen = parseHerkansingen(herkansingenData);
-const nieuweBeoordelingen = createBeoordelingenFromHerkansingen(parsedHerkansingen);
+        assessments[key].scores[criterium.id] = { score, opmerking: '' };
+    });
 
-export const mockBeoordelingen: Beoordeling[] = [...nieuweBeoordelingen];
+    // Calculate totals and finalize assessments
+    Object.values(assessments).forEach(assessment => {
+        const werkproces = mockKerntaken
+            .flatMap(kt => kt.werkprocessen)
+            .find(wp => wp.id === assessment.werkprocesId);
+        
+        if (werkproces) {
+            const criteria = werkproces.criteria;
+            assessment.maxScore = criteria.length * 3;
+            assessment.totaalScore = Object.values(assessment.scores).reduce((sum, val) => sum + (val.score || 0), 0);
+            const calculatedGrade = (assessment.totaalScore / assessment.maxScore) * 9 + 1;
+            assessment.eindcijfer = Math.min(10, Math.max(1, calculatedGrade));
+        }
+        mockBeoordelingen.push(assessment);
+    });
+};
 
-    
+parseHerkansingen();

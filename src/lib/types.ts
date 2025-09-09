@@ -1,3 +1,4 @@
+
 export interface Criterium {
   id: string;
   omschrijving: string;
@@ -46,9 +47,9 @@ export interface Beoordeling {
   totaalScore: number;
   maxScore: number;
   eindcijfer: number;
-  datum: string;
+  datum: string; // Submission date
+  afnameDatum?: string; // Assessment date
   type: 'individueel' | 'gezamenlijk';
   status: 'concept' | 'definitief' | 'ingevoerd';
   examenType: ExamenType;
-  opmerking?: string;
-}
+  opmerking?:

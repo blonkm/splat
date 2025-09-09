@@ -29,12 +29,15 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
 import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore } from '@/lib/types';
-import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare } from 'lucide-react';
+import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from "@/components/ui/calendar"
+import { format } from "date-fns"
+import { cn } from "@/lib/utils"
 
 
 type Scores = { [criteriumId: string]: CriteriumScore };
@@ -54,6 +57,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   
   const [scores, setScores] = useState<Scores>({});
   const [opmerking, setOpmerking] = useState('');
+  const [afnameDatum, setAfnameDatum] = useState<Date>();
   
   const individueleBeoordelingen = useMemo(() => {
     if (!selectedStudentId || !selectedWerkprocesId || !selectedExamenType) return [];
@@ -89,9 +93,11 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     if (existingBeoordeling) {
       setScores(existingBeoordeling.scores);
       setOpmerking(existingBeoordeling.opmerking || '');
+      setAfnameDatum(existingBeoordeling.afnameDatum ? new Date(existingBeoordeling.afnameDatum) : new Date());
     } else {
       setScores({});
       setOpmerking('');
+      setAfnameDatum(new Date());
     }
   }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]); // Reset scores when selection changes
 
@@ -155,7 +161,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       return selectedWerkproces.criteria.every(c => scores[c.id]?.score !== undefined);
   }, [scores, selectedWerkproces]);
   
-  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && user;
+  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && user && afnameDatum;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
@@ -174,6 +180,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         maxScore,
         eindcijfer,
         datum: new Date().toISOString(),
+        afnameDatum: afnameDatum.toISOString(),
         type: mode,
         status: mode === 'eigen' ? 'concept' : 'definitief',
         opmerking,
@@ -265,8 +272,8 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </Button>
         </div>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="lg:col-span-1">
           <Label htmlFor="student-select">Student</Label>
           <Select value={selectedStudentId} onValueChange={(v) => handleSelectionChange('studentId', v)} disabled={isFinalized}>
             <SelectTrigger id="student-select">
@@ -281,7 +288,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </SelectContent>
           </Select>
         </div>
-        <div>
+        <div className="lg:col-span-1">
           <Label htmlFor="werkproces-select">Werkproces</Label>
           <Select value={selectedWerkprocesId} onValueChange={(v) => handleSelectionChange('werkprocesId', v)} disabled={!selectedStudentId || isFinalized}>
             <SelectTrigger id="werkproces-select">
@@ -302,7 +309,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </SelectContent>
           </Select>
         </div>
-        <div>
+        <div className="lg:col-span-1">
             <Label htmlFor="examentype-select">Examen Type</Label>
              <Select value={selectedExamenType} onValueChange={(v) => handleSelectionChange('examenType', v)} disabled={!selectedWerkprocesId || isFinalized}>
                 <SelectTrigger id="examentype-select">
@@ -314,6 +321,33 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                     <SelectItem value="herkansing">Herkansing</SelectItem>
                 </SelectContent>
             </Select>
+        </div>
+        <div className="lg:col-span-1">
+          <Label htmlFor="datum-afname">Datum Afname</Label>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant={"outline"}
+                className={cn(
+                  "w-full justify-start text-left font-normal",
+                  !afnameDatum && "text-muted-foreground"
+                )}
+                disabled={isFinalized}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {afnameDatum ? format(afnameDatum, "PPP") : <span>Kies een datum</span>}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0">
+              <Calendar
+                mode="single"
+                selected={afnameDatum}
+                onSelect={setAfnameDatum}
+                initialFocus
+                disabled={isFinalized}
+              />
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
       

@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -19,6 +19,7 @@ import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import { format } from 'date-fns';
 
 type StudentProfilePageProps = {
   params: {
@@ -69,9 +70,15 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
             <div>
                 <p className="font-medium capitalize">{type}</p>
-                <p className="text-xs text-muted-foreground">
-                    {gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}
-                </p>
+                <div className="text-xs text-muted-foreground flex items-center gap-2">
+                    <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
+                    {displayBeoordeling?.afnameDatum && (
+                      <span className="flex items-center gap-1">
+                        <Calendar className="h-3 w-3" />
+                        {format(new Date(displayBeoordeling.afnameDatum), 'dd-MM-yyyy')}
+                      </span>
+                    )}
+                </div>
             </div>
             <div className="flex items-center gap-4 mt-2 sm:mt-0">
                 {displayBeoordeling ? (
@@ -148,7 +155,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const handleExport = () => {
     if (!student) return;
 
-    const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum', 'Cijfer', 'Algemene Opmerking'];
+    const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum Afname', 'Eindcijfer', 'Algemene Opmerking'];
     
     const csvRows = [headers.join(',')];
 
@@ -162,7 +169,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           `"${werkproces.naam}"`,
           beoordeling.examenType,
           beoordeling.status,
-          new Date(beoordeling.datum).toLocaleDateString('nl-NL'),
+          beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : 'N/A',
           beoordeling.eindcijfer.toFixed(1),
           `"${beoordeling.opmerking || ''}"`
         ];
@@ -270,7 +277,3 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
         </CardContent>
       </Card>
     </div>
-  );
-}
-
-    
