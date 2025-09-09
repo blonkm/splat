@@ -404,7 +404,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                         <button type="button"><Info className="h-4 w-4 text-muted-foreground" /></button>
                                     </TooltipTrigger>
                                     <TooltipContent side="top" align="start" className="max-w-sm">
-                                        <p>{criterium.uitleg}</p>
+                                        {criterium.uitleg}
                                     </TooltipContent>
                                 </Tooltip>
                             )}
@@ -460,7 +460,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                             <button type="button"><Info className="h-4 w-4 text-muted-foreground" /></button>
                                         </TooltipTrigger>
                                         <TooltipContent side="top" align="start" className="max-w-sm">
-                                            <p>{criterium.uitleg}</p>
+                                            {criterium.uitleg}
                                         </TooltipContent>
                                     </Tooltip>
                                 )}
