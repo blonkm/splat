@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -57,9 +57,9 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
 
     const getButtonLink = () => {
         const params = `?studentId=${studentId}&werkprocesId=${werkprocesId}&examenType=${type}`;
-        if (!displayBeoordeling) return `/beoordelen/eigen${params}`;
-        if (gezamenlijkeBeoordeling) return `/beoordelen/gezamenlijk${params}`;
-        if (individueleBeoordelingen.length >= 2) return `/beoordelen/gezamenlijk${params}`;
+        if (gezamenlijkeBeoordeling || individueleBeoordelingen.length >= 2) {
+             return `/beoordelen/gezamenlijk${params}`;
+        }
         return `/beoordelen/eigen${params}`;
     }
 
@@ -99,6 +99,16 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   
   const student = mockStudenten.find((s) => s.id === params.id);
 
+  const findWerkprocesAndKerntaak = (werkprocesId: string) => {
+    for (const kerntaak of mockKerntaken) {
+        const werkproces = kerntaak.werkprocessen.find(wp => wp.id === werkprocesId);
+        if (werkproces) {
+            return { werkproces, kerntaak };
+        }
+    }
+    return { werkproces: undefined, kerntaak: undefined };
+  }
+
   if (!student) {
     notFound();
   }
@@ -115,6 +125,41 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
         (b.beoordelaarIds.includes(user.id) || b.type === 'gezamenlijk')
     );
   }, [user, student.id]);
+
+  const handleExport = () => {
+    if (!student) return;
+
+    const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum', 'Cijfer'];
+    
+    const csvRows = [headers.join(',')];
+
+    studentBeoordelingen.forEach(beoordeling => {
+      const { werkproces, kerntaak } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
+      if (werkproces && kerntaak) {
+        const row = [
+          kerntaak.id,
+          `"${kerntaak.naam}"`,
+          werkproces.id,
+          `"${werkproces.naam}"`,
+          beoordeling.examenType,
+          beoordeling.status,
+          new Date(beoordeling.datum).toLocaleDateString('nl-NL'),
+          beoordeling.eindcijfer.toFixed(1)
+        ];
+        csvRows.push(row.join(','));
+      }
+    });
+
+    const csvString = csvRows.join('\r\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `resultaten_${student.id}_${student.naam.replace(/\s/g, '_')}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
   
   if (!user) {
     return (
@@ -150,12 +195,18 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
             </div>
           </div>
         </div>
-         <Button asChild>
-          <Link href={`/beoordelen/eigen?studentId=${student.id}`}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Nieuwe Beoordeling
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+            <Button onClick={handleExport} variant="outline">
+              <Download className="mr-2 h-4 w-4" />
+              Export CSV
+            </Button>
+            <Button asChild>
+            <Link href={`/beoordelen/eigen?studentId=${student.id}`}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Nieuwe Beoordeling
+            </Link>
+            </Button>
+        </div>
       </div>
 
       <Card>
@@ -201,3 +252,5 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     </div>
   );
 }
+
+    
