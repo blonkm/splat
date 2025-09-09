@@ -32,12 +32,17 @@ export interface Beoordelaar {
 
 export type ExamenType = 'proefexamen' | 'examen' | 'herkansing';
 
+export type CriteriumScore = {
+  score: number;
+  opmerking?: string;
+};
+
 export interface Beoordeling {
   id: string;
   studentId: string;
   werkprocesId: string;
   beoordelaarIds: string[];
-  scores: { [criteriumId: string]: number };
+  scores: { [criteriumId: string]: CriteriumScore };
   totaalScore: number;
   maxScore: number;
   eindcijfer: number;

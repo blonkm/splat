@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -17,6 +17,8 @@ import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Textarea } from '@/components/ui/textarea';
 
 type StudentProfilePageProps = {
   params: {
@@ -74,6 +76,23 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
             <div className="flex items-center gap-4 mt-2 sm:mt-0">
                 {displayBeoordeling ? (
                     <>
+                         {displayBeoordeling.opmerking && (
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <MessageSquare className="h-4 w-4" />
+                                </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-80">
+                                    <div className="grid gap-4">
+                                        <div className="space-y-2">
+                                            <h4 className="font-medium leading-none">Algemene Opmerking</h4>
+                                        </div>
+                                        <p className="text-sm">{displayBeoordeling.opmerking}</p>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        )}
                         <Badge variant={getStatusVariant(displayBeoordeling.status)} className="w-20 justify-center">
                             {displayBeoordeling.status}
                         </Badge>
@@ -129,7 +148,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const handleExport = () => {
     if (!student) return;
 
-    const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum', 'Cijfer'];
+    const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum', 'Cijfer', 'Algemene Opmerking'];
     
     const csvRows = [headers.join(',')];
 
@@ -144,7 +163,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           beoordeling.examenType,
           beoordeling.status,
           new Date(beoordeling.datum).toLocaleDateString('nl-NL'),
-          beoordeling.eindcijfer.toFixed(1)
+          beoordeling.eindcijfer.toFixed(1),
+          `"${beoordeling.opmerking || ''}"`
         ];
         csvRows.push(row.join(','));
       }

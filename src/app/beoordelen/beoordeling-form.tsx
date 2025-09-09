@@ -28,15 +28,16 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
-import type { Student, Werkproces, Criterium, Beoordeling, ExamenType } from '@/lib/types';
-import { FileWarning, CheckCircle, Users, User, AlertTriangle } from 'lucide-react';
+import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore } from '@/lib/types';
+import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 
-type Scores = { [criteriumId: string]: number };
+type Scores = { [criteriumId: string]: CriteriumScore };
 type Mode = 'eigen' | 'samen';
 
 export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
@@ -125,7 +126,14 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const handleScoreChange = (criteriumId: string, value: string) => {
     setScores((prevScores) => ({
       ...prevScores,
-      [criteriumId]: parseInt(value, 10),
+      [criteriumId]: { ...prevScores[criteriumId], score: parseInt(value, 10) },
+    }));
+  };
+
+  const handleCriteriumOpmerkingChange = (criteriumId: string, opmerking: string) => {
+    setScores((prevScores) => ({
+      ...prevScores,
+      [criteriumId]: { ...prevScores[criteriumId], opmerking: opmerking },
     }));
   };
 
@@ -135,14 +143,19 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     }
     const criteria = selectedWerkproces.criteria;
     const maxScore = criteria.length * 3;
-    const totaalScore = Object.values(scores).reduce((sum, val) => sum + val, 0);
+    const totaalScore = Object.values(scores).reduce((sum, val) => sum + (val.score || 0), 0);
     const calculatedGrade =
       maxScore > 0 ? (totaalScore / maxScore) * 9 + 1 : 1;
     const eindcijfer = Math.min(10, Math.max(1, calculatedGrade));
     return { totaalScore, maxScore, eindcijfer };
   }, [scores, selectedWerkproces]);
 
-  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && Object.keys(scores).length === selectedWerkproces.criteria.length && user;
+  const areAllCriteriaScored = useMemo(() => {
+      if (!selectedWerkproces) return false;
+      return selectedWerkproces.criteria.every(c => scores[c.id]?.score !== undefined);
+  }, [scores, selectedWerkproces]);
+  
+  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && user;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
@@ -163,7 +176,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         datum: new Date().toISOString(),
         type: mode,
         status: mode === 'eigen' ? 'concept' : 'definitief',
-        opmerking: mode === 'samen' ? opmerking : undefined,
+        opmerking,
     };
     
     const index = mockBeoordelingen.findIndex(b => b.id === newBeoordeling.id);
@@ -345,23 +358,48 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
               <Card key={criterium.id}>
                 <CardContent className="pt-6">
                  {mode === 'eigen' && (
-                  <div className="grid gap-4 md:grid-cols-3 items-center">
-                      <div className="md:col-span-2">
-                          <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                  <div className="grid gap-4 items-center">
+                    <div className="grid gap-4 md:grid-cols-3 items-center">
+                        <div className="md:col-span-2 flex items-center gap-2">
+                           <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                           <Popover>
+                            <PopoverTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
+                                <MessageSquare className="h-4 w-4" />
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-80">
+                              <div className="grid gap-4">
+                                <div className="space-y-2">
+                                  <h4 className="font-medium leading-none">Opmerking Criterium</h4>
+                                  <p className="text-sm text-muted-foreground">
+                                    Voeg een opmerking toe voor "{criterium.omschrijving}".
+                                  </p>
+                                </div>
+                                <Textarea
+                                  value={scores[criterium.id]?.opmerking || ''}
+                                  onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
+                                  disabled={isFinalized}
+                                  placeholder="Type uw opmerking hier."
+                                />
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                        <RadioGroup
+                          value={scores[criterium.id]?.score?.toString()}
+                          onValueChange={(value) => handleScoreChange(criterium.id, value)}
+                          className="flex space-x-2 md:space-x-0 md:justify-between"
+                          disabled={isFinalized}
+                        >
+                          {[0, 1, 2, 3].map((val) => (
+                            <div key={val} className="flex items-center space-x-2">
+                              <RadioGroupItem value={val.toString()} id={`${criterium.id}-${val}`} />
+                              <Label htmlFor={`${criterium.id}-${val}`}>{val}</Label>
+                            </div>
+                          ))}
+                        </RadioGroup>
                       </div>
-                      <RadioGroup
-                        value={scores[criterium.id]?.toString()}
-                        onValueChange={(value) => handleScoreChange(criterium.id, value)}
-                        className="flex space-x-2 md:space-x-0 md:justify-between"
-                        disabled={isFinalized}
-                      >
-                        {[0, 1, 2, 3].map((val) => (
-                          <div key={val} className="flex items-center space-x-2">
-                            <RadioGroupItem value={val.toString()} id={`${criterium.id}-${val}`} />
-                            <Label htmlFor={`${criterium.id}-${val}`}>{val}</Label>
-                          </div>
-                        ))}
-                      </RadioGroup>
                     </div>
                   )}
 
@@ -371,16 +409,16 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                         <div className="grid gap-6 md:grid-cols-3">
                             <div className="flex flex-col space-y-2">
                                 <Label className="text-muted-foreground">{beoordelaar1.naam}</Label>
-                                <p className="font-bold text-xl">{b1.scores[criterium.id]}</p>
+                                <p className="font-bold text-xl">{b1.scores[criterium.id].score}</p>
                             </div>
                              <div className="flex flex-col space-y-2">
                                 <Label className="text-muted-foreground">{beoordelaar2.naam}</Label>
-                                <p className="font-bold text-xl">{b2.scores[criterium.id]}</p>
+                                <p className="font-bold text-xl">{b2.scores[criterium.id].score}</p>
                             </div>
                             <div>
                                 <Label>Definitieve Score</Label>
                                  <RadioGroup
-                                    value={scores[criterium.id]?.toString()}
+                                    value={scores[criterium.id]?.score?.toString()}
                                     onValueChange={(value) => handleScoreChange(criterium.id, value)}
                                     className="flex pt-2 space-x-2 md:space-x-0 md:justify-between"
                                     disabled={isFinalized}
@@ -399,17 +437,15 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                 </CardContent>
               </Card>
             ))}
-            {mode === 'samen' && canDoJointAssessment && (
-                <Card>
-                    <CardHeader>
-                        <Label htmlFor="opmerking" className="font-headline">Gezamenlijke Opmerking</Label>
-                        <CardDescription>Voeg een opmerking toe om de definitieve scores toe te lichten.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <Textarea id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
-                    </CardContent>
-                </Card>
-            )}
+             <Card>
+                <CardHeader>
+                    <Label htmlFor="opmerking" className="font-headline">Algemene Opmerking</Label>
+                    <CardDescription>Voeg een algemene opmerking toe om de beoordeling toe te lichten.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Textarea id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
+                </CardContent>
+            </Card>
           </div>
           <div className="sticky top-20">
             <Card>
