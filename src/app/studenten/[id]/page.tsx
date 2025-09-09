@@ -18,7 +18,6 @@ import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
 
 type StudentProfilePageProps = {
@@ -277,3 +276,5 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
         </CardContent>
       </Card>
     </div>
+  );
+}
