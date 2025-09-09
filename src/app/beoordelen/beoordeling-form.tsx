@@ -493,15 +493,15 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                         <div className="grid gap-6 md:grid-cols-3">
                             <div className="flex flex-col space-y-2 p-3 bg-secondary/50 rounded-md">
                                 <Label className="text-muted-foreground">{beoordelaar1.naam}</Label>
-                                <p className="font-bold text-xl">{b1.scores[criterium.id].score}</p>
-                                {b1.scores[criterium.id].opmerking && (
+                                <p className="font-bold text-xl">{b1.scores[criterium.id]?.score}</p>
+                                {b1.scores[criterium.id]?.opmerking && (
                                     <p className="text-sm italic text-muted-foreground">"{b1.scores[criterium.id].opmerking}"</p>
                                 )}
                             </div>
                              <div className="flex flex-col space-y-2 p-3 bg-secondary/50 rounded-md">
                                 <Label className="text-muted-foreground">{beoordelaar2.naam}</Label>
-                                <p className="font-bold text-xl">{b2.scores[criterium.id].score}</p>
-                                {b2.scores[criterium.id].opmerking && (
+                                <p className="font-bold text-xl">{b2.scores[criterium.id]?.score}</p>
+                                {b2.scores[criterium.id]?.opmerking && (
                                     <p className="text-sm italic text-muted-foreground">"{b2.scores[criterium.id].opmerking}"</p>
                                 )}
                             </div>
@@ -537,7 +537,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                 </CardContent>
             </Card>
           </div>
-          <div className="sticky top-20">
+          <div className="sticky top-20 space-y-4">
             <Card>
               <CardHeader>
                 <CardTitle className="font-headline">Resultaat</CardTitle>
@@ -566,6 +566,19 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                     </Button>
                 )}
               </CardFooter>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-base font-headline">Score Uitleg</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <ul className="text-sm text-muted-foreground space-y-1">
+                        <li><span className="font-semibold text-foreground">3:</span> volledig</li>
+                        <li><span className="font-semibold text-foreground">2:</span> grotendeels</li>
+                        <li><span className="font-semibold text-foreground">1:</span> enigszins</li>
+                        <li><span className="font-semibold text-foreground">0:</span> niet of nauwelijks</li>
+                    </ul>
+                </CardContent>
             </Card>
           </div>
         </div>
