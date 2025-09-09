@@ -20,7 +20,6 @@ import {
   SidebarMenuButton,
   SidebarFooter,
 } from "@/components/ui/sidebar";
-import { Logo } from "@/components/logo";
 import { Button } from "./ui/button";
 
 const menuItems = [
@@ -44,7 +43,7 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <Logo className="h-7 w-auto" />
+        <span className="font-semibold text-lg p-2">SPLAT</span>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>

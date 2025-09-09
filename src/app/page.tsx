@@ -32,6 +32,7 @@ import type { Kerntaak, Beoordeling, Werkproces } from '@/lib/types';
 import { Users, ClipboardList, GraduationCap, FileWarning } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
+import { Logo } from '@/components/logo';
 
 const getGradeColor = (grade: number) => {
   if (grade < 5.5) return 'destructive';
@@ -242,9 +243,9 @@ function LoggedInDashboard() {
 
 function LoggedOutDashboard() {
   return (
-    <Card className="flex items-center justify-center h-96">
-      <CardContent className="text-center text-muted-foreground p-6">
-          <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+    <Card className="flex items-center justify-center h-full">
+      <CardContent className="text-center text-muted-foreground p-6 flex flex-col items-center justify-center gap-4">
+          <Logo className="h-32 w-32" />
           <h2 className="mt-4 text-xl font-semibold">Welkom bij SPLAT</h2>
           <p className="mt-2">Selecteer een gebruiker rechtsboven om in te loggen en te beginnen.</p>
       </CardContent>
