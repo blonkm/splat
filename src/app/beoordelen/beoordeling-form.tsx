@@ -29,12 +29,13 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
 import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore } from '@/lib/types';
-import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon } from 'lucide-react';
+import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -249,6 +250,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
 
   return (
+    <TooltipProvider>
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
@@ -395,7 +397,18 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                   <div className="grid gap-4 items-center">
                     <div className="grid gap-4 md:grid-cols-3 items-center">
                         <div className="md:col-span-2 flex items-center gap-2">
-                           <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                           <p className="font-medium flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
+                            {criterium.uitleg && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button type="button"><Info className="h-4 w-4 text-muted-foreground" /></button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" align="start" className="max-w-sm">
+                                        <p>{criterium.uitleg}</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
+                           </p>
                            <Popover>
                             <PopoverTrigger asChild>
                               <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
@@ -439,7 +452,18 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
                   {mode === 'samen' && canDoJointAssessment && b1 && b2 && beoordelaar1 && beoordelaar2 && (
                     <div className="space-y-4">
-                        <p className="font-medium">{index + 1}. {criterium.omschrijving}</p>
+                        <p className="font-medium flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
+                             {criterium.uitleg && (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button type="button"><Info className="h-4 w-4 text-muted-foreground" /></button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top" align="start" className="max-w-sm">
+                                        <p>{criterium.uitleg}</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            )}
+                        </p>
                         <div className="grid gap-6 md:grid-cols-3">
                             <div className="flex flex-col space-y-2">
                                 <Label className="text-muted-foreground">{beoordelaar1.naam}</Label>
@@ -524,5 +548,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         </Card>
       )}
     </div>
+    </TooltipProvider>
   );
 }

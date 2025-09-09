@@ -2,6 +2,7 @@
 export interface Criterium {
   id: string;
   omschrijving: string;
+  uitleg?: string;
 }
 
 export interface Werkproces {
@@ -52,4 +53,5 @@ export interface Beoordeling {
   type: 'individueel' | 'gezamenlijk';
   status: 'concept' | 'definitief' | 'ingevoerd';
   examenType: ExamenType;
-  opmerking?:
+  opmerking?: string;
+}
