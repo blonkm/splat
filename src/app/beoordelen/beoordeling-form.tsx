@@ -397,7 +397,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                   <div className="grid gap-4 items-center">
                     <div className="grid gap-4 md:grid-cols-3 items-center">
                         <div className="md:col-span-2 flex items-center gap-2">
-                           <p className="font-medium flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
+                           <span className="font-medium flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
                             {criterium.uitleg && (
                                 <Tooltip>
                                     <TooltipTrigger asChild>
@@ -408,7 +408,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                     </TooltipContent>
                                 </Tooltip>
                             )}
-                           </p>
+                           </span>
                            <Popover>
                             <PopoverTrigger asChild>
                               <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
@@ -453,7 +453,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                   {mode === 'samen' && canDoJointAssessment && b1 && b2 && beoordelaar1 && beoordelaar2 && (
                     <div className="space-y-4">
                         <div className="font-medium flex items-center justify-between">
-                            <p className="flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
+                            <span className="flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
                                 {criterium.uitleg && (
                                     <Tooltip>
                                         <TooltipTrigger asChild>
@@ -464,7 +464,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                         </TooltipContent>
                                     </Tooltip>
                                 )}
-                            </p>
+                            </span>
                            <Popover>
                                 <PopoverTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0">
