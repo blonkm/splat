@@ -10,7 +10,6 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
 import { mockFormulieren } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
-import Link from 'next/link';
 
 export default function BestandenPage() {
     const { user } = useAuth();
