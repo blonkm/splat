@@ -3,12 +3,23 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, FileText, FileWarning, ExternalLink } from 'lucide-react';
+import { Download, FileText, FileWarning, EyeOff } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { mockFormulieren } from '@/lib/data';
+import { useMemo } from 'react';
+import { Badge } from '@/components/ui/badge';
+
 
 export default function BestandenPage() {
     const { user } = useAuth();
+    
+    const beschikbareFormulieren = useMemo(() => {
+        if (!user) return [];
+        if (user.rol === 'examenfunctionaris') {
+            return mockFormulieren;
+        }
+        return mockFormulieren.filter(f => !f.restricted);
+    }, [user]);
     
     if (!user) {
         return (
@@ -38,15 +49,16 @@ export default function BestandenPage() {
                     <CardDescription>Download de benodigde PDF-formulieren voor de beoordelingen.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                    {mockFormulieren.length > 0 ? (
-                        mockFormulieren.map(formulier => (
+                    {beschikbareFormulieren.length > 0 ? (
+                        beschikbareFormulieren.map(formulier => (
                             <div key={formulier.id} className="flex items-center justify-between p-3 rounded-md border bg-secondary/30">
                                 <div className="flex items-center gap-3">
-                                    <FileText className="h-5 w-5 text-primary" />
+                                    {formulier.restricted ? <EyeOff className="h-5 w-5 text-destructive" /> : <FileText className="h-5 w-5 text-primary" />}
                                     <span className="font-medium">{formulier.naam}</span>
+                                     {formulier.restricted && <Badge variant="destructive">Vertrouwelijk</Badge>}
                                 </div>
                                 <Button asChild variant="outline" size="sm">
-                                    <a href={formulier.url} target="_blank" rel="noopener noreferrer" download>
+                                    <a href={formulier.url} target="_blank" rel="noopener noreferrer">
                                         <Download className="mr-2 h-4 w-4" />
                                         Download
                                     </a>

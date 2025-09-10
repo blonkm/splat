@@ -61,4 +61,5 @@ export interface Formulier {
   id: string;
   naam: string;
   url: string;
+  restricted?: boolean;
 }
