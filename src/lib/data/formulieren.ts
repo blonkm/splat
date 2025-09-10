@@ -30,15 +30,15 @@ export const mockFormulieren: Formulier[] = [
     url: `${BUCKET_URL}/P2-K2.pdf`
   },
   {
-    id: 'onderlegger-deel-a',
-    naam: 'Onderlegger Deel A',
-    url: `${BUCKET_URL}/Onderlegger_deel_A.pdf`,
+    id: 'onderlegger-niveau-4',
+    naam: 'Onderlegger Niveau 4',
+    url: `${BUCKET_URL}/Onderlegger_Niveau_4.pdf`,
     restricted: true,
   },
   {
-    id: 'onderlegger-deel-b',
-    naam: 'Onderlegger Deel B',
-    url: `${BUCKET_URL}/Onderlegger_deel_B.pdf`,
+    id: 'onderlegger-niveau-3',
+    naam: 'Onderlegger Niveau 3',
+    url: `${BUCKET_URL}/Onderlegger_Niveau_3.pdf`,
     restricted: true,
   }
 ];
