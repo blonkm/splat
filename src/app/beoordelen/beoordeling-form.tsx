@@ -29,7 +29,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
 import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore } from '@/lib/types';
-import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info } from 'lucide-react';
+import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
@@ -131,10 +131,40 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }
 
   const handleScoreChange = (criteriumId: string, value: string) => {
+    const scoreValue = parseInt(value, 10);
+    if (isNaN(scoreValue) || scoreValue < 0 || scoreValue > 3) return;
+
     setScores((prevScores) => ({
       ...prevScores,
-      [criteriumId]: { ...prevScores[criteriumId], score: parseInt(value, 10) },
+      [criteriumId]: { ...prevScores[criteriumId], score: scoreValue },
     }));
+  };
+  
+  const handlePasteScores = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+    e.preventDefault();
+    if (!selectedWerkproces) return;
+
+    const pastedText = e.clipboardData.getData('text');
+    const pastedScores = pastedText.split(/[\s,;\t\n]+/).filter(s => s !== '').map(s => parseInt(s, 10));
+
+    const newScores: Scores = { ...scores };
+    let scoresApplied = 0;
+
+    selectedWerkproces.criteria.forEach((criterium, index) => {
+      if (index < pastedScores.length) {
+        const score = pastedScores[index];
+        if (!isNaN(score) && score >= 0 && score <= 3) {
+          newScores[criterium.id] = { ...newScores[criterium.id], score: score };
+          scoresApplied++;
+        }
+      }
+    });
+
+    setScores(newScores);
+    toast({
+      title: "Scores geplakt",
+      description: `${scoresApplied} scores zijn succesvol ingevuld.`,
+    })
   };
 
   const handleCriteriumOpmerkingChange = (criteriumId: string, opmerking: string) => {
@@ -159,7 +189,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
   const areAllCriteriaScored = useMemo(() => {
       if (!selectedWerkproces) return false;
-      return selectedWerkproces.criteria.every(c => scores[c.id]?.score !== undefined);
+      return selectedWerkproces.criteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
   }, [scores, selectedWerkproces]);
   
   const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && user && afnameDatum;
@@ -382,6 +412,29 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
               </CardHeader>
             </Card>
 
+            {(mode === 'eigen' || (mode === 'samen' && canDoJointAssessment)) && !isFinalized && (
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center gap-2">
+                     <ClipboardPaste className="h-4 w-4 text-muted-foreground"/>
+                    <Label htmlFor="paste-scores" className="text-base font-headline">Scores Plakken</Label>
+                  </div>
+                   <CardDescription className="pt-1">
+                    Kopieer een reeks scores (gescheiden door spaties, tabs of nieuwe regels) en plak ze hieronder om het formulier snel in te vullen.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Textarea
+                    id="paste-scores"
+                    onPaste={handlePasteScores}
+                    placeholder="Plak scores hier..."
+                    className="h-12"
+                  />
+                </CardContent>
+              </Card>
+            )}
+
+
             {mode === 'samen' && canDoJointAssessment && (
                 <Card>
                     <CardHeader>
@@ -573,10 +626,10 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                 </CardHeader>
                 <CardContent>
                     <ul className="text-sm text-muted-foreground space-y-1">
-                        <li><span className="font-semibold text-foreground">3:</span> volledig</li>
-                        <li><span className="font-semibold text-foreground">2:</span> grotendeels</li>
-                        <li><span className="font-semibold text-foreground">1:</span> enigszins</li>
                         <li><span className="font-semibold text-foreground">0:</span> niet of nauwelijks</li>
+                        <li><span className="font-semibold text-foreground">1:</span> enigszins</li>
+                        <li><span className="font-semibold text-foreground">2:</span> grotendeels</li>
+                        <li><span className="font-semibold text-foreground">3:</span> volledig</li>
                     </ul>
                 </CardContent>
             </Card>
