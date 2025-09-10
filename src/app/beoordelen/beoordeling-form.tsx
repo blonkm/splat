@@ -39,6 +39,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 
 
 type Scores = { [criteriumId: string]: CriteriumScore };
@@ -413,25 +414,33 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </Card>
 
             {(mode === 'eigen' || (mode === 'samen' && canDoJointAssessment)) && !isFinalized && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center gap-2">
-                     <ClipboardPaste className="h-4 w-4 text-muted-foreground"/>
-                    <Label htmlFor="paste-scores" className="text-base font-headline">Scores Plakken</Label>
-                  </div>
-                   <CardDescription className="pt-1">
-                    Kopieer een reeks scores (gescheiden door spaties, tabs of nieuwe regels) en plak ze hieronder om het formulier snel in te vullen.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    id="paste-scores"
-                    onPaste={handlePasteScores}
-                    placeholder="Plak scores hier..."
-                    className="h-12"
-                  />
-                </CardContent>
-              </Card>
+              <Accordion type="single" collapsible className="w-full">
+                <AccordionItem value="paste-scores" className="border-b-0">
+                   <Card>
+                    <AccordionTrigger className="px-6 border-b hover:no-underline">
+                        <div className="flex items-center gap-2">
+                           <ClipboardPaste className="h-4 w-4 text-muted-foreground"/>
+                          <Label htmlFor="paste-scores" className="text-base font-headline">Scores Plakken</Label>
+                        </div>
+                    </AccordionTrigger>
+                    <AccordionContent>
+                      <CardHeader className="pb-2 pt-4">
+                         <CardDescription>
+                          Kopieer een reeks scores (gescheiden door spaties, tabs of nieuwe regels) en plak ze hieronder om het formulier snel in te vullen.
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <Textarea
+                          id="paste-scores"
+                          onPaste={handlePasteScores}
+                          placeholder="Plak scores hier..."
+                          className="h-12"
+                        />
+                      </CardContent>
+                    </AccordionContent>
+                  </Card>
+                </AccordionItem>
+              </Accordion>
             )}
 
 
@@ -477,6 +486,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                   </p>
                                 </div>
                                 <Textarea
+                                  suppressHydrationWarning
                                   value={scores[criterium.id]?.opmerking || ''}
                                   onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
                                   disabled={isFinalized}
@@ -533,10 +543,11 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                     </p>
                                     </div>
                                     <Textarea
-                                    value={scores[criterium.id]?.opmerking || ''}
-                                    onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
-                                    disabled={isFinalized}
-                                    placeholder="Type uw opmerking hier."
+                                      suppressHydrationWarning
+                                      value={scores[criterium.id]?.opmerking || ''}
+                                      onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
+                                      disabled={isFinalized}
+                                      placeholder="Type uw opmerking hier."
                                     />
                                 </div>
                                 </PopoverContent>
@@ -586,7 +597,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                     <CardDescription>Voeg een algemene opmerking toe om de beoordeling toe te lichten.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Textarea id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
+                    <Textarea suppressHydrationWarning id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
                 </CardContent>
             </Card>
           </div>
@@ -649,3 +660,5 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
+
+      
