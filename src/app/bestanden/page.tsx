@@ -83,7 +83,7 @@ export default function BestandenPage() {
                         </div>
                     ))}
                 </CardContent>
-                <CardFooter>
+                 <CardFooter>
                      <p className="text-xs text-muted-foreground">Totaal {mockFormulieren.length} formulieren beschikbaar.</p>
                 </CardFooter>
             </Card>
