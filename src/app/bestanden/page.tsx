@@ -2,42 +2,15 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Upload, FileText, FileWarning } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Download, FileText, FileWarning, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { mockFormulieren } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
 
 export default function BestandenPage() {
     const { user } = useAuth();
-    const { toast } = useToast();
-    const [selectedFile, setSelectedFile] = useState<File | null>(null);
-
-    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (event.target.files) {
-            setSelectedFile(event.target.files[0]);
-        }
-    };
-    
-    const handleUpload = () => {
-        if (!selectedFile) {
-            toast({
-                variant: 'destructive',
-                title: 'Geen bestand geselecteerd',
-                description: 'Selecteer een bestand om te uploaden.',
-            });
-            return;
-        }
-        // Mock upload logic
-        toast({
-            title: 'Upload Succesvol',
-            description: `Bestand "${selectedFile.name}" is geüpload.`,
-        });
-        setSelectedFile(null);
-    };
     
     if (!user) {
         return (
@@ -57,7 +30,7 @@ export default function BestandenPage() {
             <div>
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">Bestanden</h1>
                 <p className="text-muted-foreground">
-                    Download formulieren of beheer de beschikbare bestanden.
+                    Download de benodigde formulieren. De bestanden worden beheerd in Firebase Storage.
                 </p>
             </div>
 
@@ -74,8 +47,8 @@ export default function BestandenPage() {
                                     <FileText className="h-5 w-5 text-primary" />
                                     <span className="font-medium">{formulier.naam}</span>
                                 </div>
-                                <Button asChild variant="outline" size="sm">
-                                    <a href={formulier.url} download>
+                                <Button asChild variant="outline" size="sm" disabled={formulier.url === '#'}>
+                                    <a href={formulier.url} target="_blank" rel="noopener noreferrer">
                                         <Download className="mr-2 h-4 w-4" />
                                         Download
                                     </a>
@@ -93,24 +66,17 @@ export default function BestandenPage() {
             {user.rol === 'examenfunctionaris' && (
                  <Card>
                     <CardHeader>
-                        <CardTitle className="font-headline">Bestand Uploaden</CardTitle>
-                        <CardDescription>Voeg een nieuw formulier toe of vervang een bestaand bestand.</CardDescription>
+                        <CardTitle className="font-headline">Beheer Bestanden</CardTitle>
+                        <CardDescription>Om formulieren toe te voegen of te wijzigen, gebruik de Firebase Console.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="grid w-full max-w-sm items-center gap-1.5">
-                            <Label htmlFor="file-upload">Selecteer PDF</Label>
-                            <Input id="file-upload" type="file" accept=".pdf" onChange={handleFileChange} />
-                        </div>
-                         {selectedFile && (
-                            <p className="text-sm text-muted-foreground">Geselecteerd: {selectedFile.name}</p>
-                        )}
-                    </CardContent>
-                    <CardFooter>
-                         <Button onClick={handleUpload} disabled={!selectedFile}>
-                            <Upload className="mr-2 h-4 w-4" />
-                            Upload Bestand
+                    <CardContent>
+                         <Button asChild variant="secondary">
+                            <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">
+                                <ExternalLink className="mr-2 h-4 w-4" />
+                                Open Firebase Console
+                            </a>
                         </Button>
-                    </CardFooter>
+                    </CardContent>
                 </Card>
             )}
         </div>
