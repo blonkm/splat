@@ -60,10 +60,10 @@ function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline"
-          size="icon"
-          className="overflow-hidden rounded-full"
+          variant="ghost"
+          className="flex items-center gap-2 rounded-full px-3 py-1 h-auto"
         >
+          <span className="text-sm font-medium">{user.naam}</span>
           <UserCircle className="h-6 w-6" />
         </Button>
       </DropdownMenuTrigger>
