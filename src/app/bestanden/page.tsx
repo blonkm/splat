@@ -37,7 +37,6 @@ export default function BestandenPage() {
             description: `Bestand "${selectedFile.name}" is geüpload.`,
         });
         setSelectedFile(null);
-        // Here you would typically handle the file upload to a server
     };
     
     if (!user) {
@@ -83,7 +82,7 @@ export default function BestandenPage() {
                         </div>
                     ))}
                 </CardContent>
-                 <CardFooter>
+                <CardFooter>
                      <p className="text-xs text-muted-foreground">Totaal {mockFormulieren.length} formulieren beschikbaar.</p>
                 </CardFooter>
             </Card>
