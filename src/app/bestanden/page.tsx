@@ -67,24 +67,27 @@ export default function BestandenPage() {
                     <CardDescription>Download de benodigde PDF-formulieren voor de beoordelingen.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                    {mockFormulieren.map(formulier => (
-                        <div key={formulier.id} className="flex items-center justify-between p-3 rounded-md border bg-secondary/30">
-                            <div className="flex items-center gap-3">
-                                <FileText className="h-5 w-5 text-primary" />
-                                <span className="font-medium">{formulier.naam}</span>
+                    {mockFormulieren.length > 0 ? (
+                        mockFormulieren.map(formulier => (
+                            <div key={formulier.id} className="flex items-center justify-between p-3 rounded-md border bg-secondary/30">
+                                <div className="flex items-center gap-3">
+                                    <FileText className="h-5 w-5 text-primary" />
+                                    <span className="font-medium">{formulier.naam}</span>
+                                </div>
+                                <Button asChild variant="outline" size="sm">
+                                    <a href={formulier.url} download>
+                                        <Download className="mr-2 h-4 w-4" />
+                                        Download
+                                    </a>
+                                </Button>
                             </div>
-                            <Button asChild variant="outline" size="sm">
-                                <a href={formulier.url} download>
-                                    <Download className="mr-2 h-4 w-4" />
-                                    Download
-                                </a>
-                            </Button>
+                        ))
+                    ) : (
+                        <div className="flex items-center justify-center h-24 text-center text-muted-foreground p-6 rounded-md border border-dashed">
+                            <p>Er zijn momenteel geen formulieren beschikbaar.</p>
                         </div>
-                    ))}
+                    )}
                 </CardContent>
-                <CardFooter>
-                     <p className="text-xs text-muted-foreground">Totaal {mockFormulieren.length} formulieren beschikbaar.</p>
-                </CardFooter>
             </Card>
 
             {user.rol === 'examenfunctionaris' && (
