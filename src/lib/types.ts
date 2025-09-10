@@ -1,4 +1,5 @@
 
+
 export interface Criterium {
   id: string;
   omschrijving: string;
@@ -54,4 +55,10 @@ export interface Beoordeling {
   status: 'concept' | 'definitief' | 'ingevoerd';
   examenType: ExamenType;
   opmerking?: string;
+}
+
+export interface Formulier {
+  id: string;
+  naam: string;
+  url: string;
 }

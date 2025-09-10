@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -9,6 +10,7 @@ import {
   Settings,
   BookOpenCheck,
   PlusCircle,
+  FileText,
 } from "lucide-react";
 
 import {
@@ -27,6 +29,7 @@ const menuItems = [
   { href: "/studenten", label: "Studenten", icon: Users },
   { href: "/beoordelen", label: "Beoordelen", icon: BookOpenCheck },
   { href: "/werkprocessen", label: "Werkprocessen", icon: ClipboardList },
+  { href: "/bestanden", label: "Bestanden", icon: FileText },
   { href: "/instellingen", label: "Instellingen", icon: Settings },
 ];
 
