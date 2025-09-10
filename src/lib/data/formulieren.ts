@@ -2,9 +2,9 @@
 import type { Formulier } from '../types';
 
 export const mockFormulieren: Formulier[] = [
-    { id: 'F01', naam: 'Beoordelingsformulier Proefexamen', url: '/formulieren/proefexamen.pdf' },
-    { id: 'F02', naam: 'Beoordelingsformulier Examen', url: '/formulieren/examen.pdf' },
-    { id: 'F03', naam: 'Beoordelingsformulier Herkansing', url: '/formulieren/herkansing.pdf' },
-    { id: 'F04', naam: 'Handleiding Examinator', url: '/formulieren/handleiding.pdf' },
-    { id: 'F05', naam: 'Proces Verbaal van Afname', url: '/formulieren/proces-verbaal.pdf' },
+    { id: 'K1', naam: 'Beoordelingsformulier K1', url: '/formulieren/K1.pdf' },
+    { id: 'K2', naam: 'Beoordelingsformulier K2', url: '/formulieren/K2.pdf' },
+    { id: 'K3', naam: 'Beoordelingsformulier K3', url: '/formulieren/K3.pdf' },
+    { id: 'P2-K1', naam: 'Beoordelingsformulier P2-K1', url: '/formulieren/P2-K1.pdf' },
+    { id: 'P2-K2', naam: 'Beoordelingsformulier P2-K2', url: '/formulieren/P2-K2.pdf' },
 ];
