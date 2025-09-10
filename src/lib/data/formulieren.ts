@@ -1,30 +1,32 @@
 
 import type { Formulier } from '../types';
 
+const BUCKET_URL = 'https://storage.cloud.google.com/examen-epi/formulieren';
+
 export const mockFormulieren: Formulier[] = [
   {
     id: 'k1',
     naam: 'Examenformulier K1',
-    url: '/K1.pdf'
+    url: `${BUCKET_URL}/K1.pdf`
   },
   {
     id: 'k2',
     naam: 'Examenformulier K2',
-    url: '/K2.pdf'
+    url: `${BUCKET_URL}/K2.pdf`
   },
   {
     id: 'k3',
     naam: 'Examenformulier K3',
-    url: '/K3.pdf'
+    url: `${BUCKET_URL}/K3.pdf`
   },
   {
     id: 'p2-k1',
     naam: 'Examenformulier P2-K1',
-    url: '/P2-K1.pdf'
+    url: `${BUCKET_URL}/P2-K1.pdf`
   },
   {
     id: 'p2-k2',
     naam: 'Examenformulier P2-K2',
-    url: '/P2-K2.pdf'
+    url: `${BUCKET_URL}/P2-K2.pdf`
   }
 ];
