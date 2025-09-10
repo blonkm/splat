@@ -83,6 +83,9 @@ export default function BestandenPage() {
                         </div>
                     ))}
                 </CardContent>
+                <CardFooter>
+                    <p className="text-xs text-muted-foreground">Totaal {mockFormulieren.length} formulieren beschikbaar.</p>
+                </CardFooter>
             </Card>
 
             {user.rol === 'examenfunctionaris' && (
