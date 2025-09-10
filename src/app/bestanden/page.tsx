@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
 import { mockFormulieren } from '@/lib/data';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 export default function BestandenPage() {
     const { user } = useAuth();
@@ -22,18 +23,6 @@ export default function BestandenPage() {
         }
     };
     
-    const handleDownload = (url: string, filename: string) => {
-        // This is a mock download. In a real app, you'd fetch from a URL.
-        const blob = new Blob(["This is a mock PDF file."], { type: 'application/pdf' });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = filename;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(link.href);
-    };
-
     const handleUpload = () => {
         if (!selectedFile) {
             toast({
@@ -86,9 +75,11 @@ export default function BestandenPage() {
                                 <FileText className="h-5 w-5 text-primary" />
                                 <span className="font-medium">{formulier.naam}</span>
                             </div>
-                            <Button variant="outline" size="sm" onClick={() => handleDownload(formulier.url, `${formulier.naam}.pdf`)}>
-                                <Download className="mr-2 h-4 w-4" />
-                                Download
+                            <Button asChild variant="outline" size="sm">
+                                <a href={formulier.url} download>
+                                    <Download className="mr-2 h-4 w-4" />
+                                    Download
+                                </a>
                             </Button>
                         </div>
                     ))}
