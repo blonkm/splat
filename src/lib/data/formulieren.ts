@@ -5,26 +5,26 @@ export const mockFormulieren: Formulier[] = [
   {
     id: 'k1',
     naam: 'Examenformulier K1',
-    url: '#' // Replace with Firebase Storage URL for K1.pdf
+    url: '/K1.pdf'
   },
   {
     id: 'k2',
     naam: 'Examenformulier K2',
-    url: '#' // Replace with Firebase Storage URL for K2.pdf
+    url: '/K2.pdf'
   },
   {
     id: 'k3',
     naam: 'Examenformulier K3',
-    url: '#' // Replace with Firebase Storage URL for K3.pdf
+    url: '/K3.pdf'
   },
   {
     id: 'p2-k1',
     naam: 'Examenformulier P2-K1',
-    url: '#' // Replace with Firebase Storage URL for P2-K1.pdf
+    url: '/P2-K1.pdf'
   },
   {
     id: 'p2-k2',
     naam: 'Examenformulier P2-K2',
-    url: '#' // Replace with Firebase Storage URL for P2-K2.pdf
+    url: '/P2-K2.pdf'
   }
 ];

@@ -1,13 +1,11 @@
 
 'use client';
 
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Download, FileText, FileWarning, ExternalLink } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { mockFormulieren } from '@/lib/data';
-import { useToast } from '@/hooks/use-toast';
 
 export default function BestandenPage() {
     const { user } = useAuth();
@@ -30,7 +28,7 @@ export default function BestandenPage() {
             <div>
                 <h1 className="text-lg font-semibold md:text-2xl font-headline">Bestanden</h1>
                 <p className="text-muted-foreground">
-                    Download de benodigde formulieren. De bestanden worden beheerd in Firebase Storage.
+                    Download de benodigde formulieren.
                 </p>
             </div>
 
@@ -47,8 +45,8 @@ export default function BestandenPage() {
                                     <FileText className="h-5 w-5 text-primary" />
                                     <span className="font-medium">{formulier.naam}</span>
                                 </div>
-                                <Button asChild variant="outline" size="sm" disabled={formulier.url === '#'}>
-                                    <a href={formulier.url} target="_blank" rel="noopener noreferrer">
+                                <Button asChild variant="outline" size="sm">
+                                    <a href={formulier.url} target="_blank" rel="noopener noreferrer" download>
                                         <Download className="mr-2 h-4 w-4" />
                                         Download
                                     </a>
@@ -62,23 +60,6 @@ export default function BestandenPage() {
                     )}
                 </CardContent>
             </Card>
-
-            {user.rol === 'examenfunctionaris' && (
-                 <Card>
-                    <CardHeader>
-                        <CardTitle className="font-headline">Beheer Bestanden</CardTitle>
-                        <CardDescription>Om formulieren toe te voegen of te wijzigen, gebruik de Firebase Console.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                         <Button asChild variant="secondary">
-                            <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">
-                                <ExternalLink className="mr-2 h-4 w-4" />
-                                Open Firebase Console
-                            </a>
-                        </Button>
-                    </CardContent>
-                </Card>
-            )}
         </div>
     );
 }
