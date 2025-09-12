@@ -10,6 +10,7 @@ export interface Werkproces {
   id: string;
   naam: string;
   criteria: Criterium[];
+  beoordelaars?: string[];
 }
 
 export interface Kerntaak {

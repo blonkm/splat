@@ -8,6 +8,7 @@ export const mockKerntaken: Kerntaak[] = [
       {
         id: 'K1-W1',
         naam: 'melding',
+        beoordelaars: ['dviolenus', 'rpieters', 'jgeorge'],
         criteria: [
           { id: 'K1-W1-C1', omschrijving: 'Communicatie', uitleg: 'De communicatie is duidelijk, klantvriendelijk of afgestemd op de melder.' },
           { id: 'K1-W1-C2', omschrijving: 'Melding Afhandelen', uitleg: 'De meldingen worden afgehandeld conform interne bedrijfsafspraken en/of SLA.' },
@@ -20,6 +21,7 @@ export const mockKerntaken: Kerntaak[] = [
       {
         id: 'K1-W2',
         naam: 'instructie',
+        beoordelaars: ['rpoulina', 'ageerman'],
         criteria: [
           { id: 'K1-W2-C1', omschrijving: 'Beknopt', uitleg: 'De instructies zijn praktisch, logisch gestructureerd of beknopt.' },
           { id: 'K1-W2-C2', omschrijving: 'Helder', uitleg: 'De instructies zijn begrijpelijk of overzichtelijk.' },
@@ -30,6 +32,7 @@ export const mockKerntaken: Kerntaak[] = [
       {
         id: 'K1-W3',
         naam: 'device',
+        beoordelaars: ['crelgin', 'smartinus'],
         criteria: [
           { id: 'K1-W3-C1', omschrijving: 'Device', uitleg: '(Een) gebruikersdevice(s) is/zijn conform opdracht geïnstalleerd en geconfigureerd.' },
           { id: 'K1-W3-C2', omschrijving: 'Test', uitleg: 'De kandidaat werkt en test gebruikersdevice(s) volgens bedrijfsafspraken.' },
@@ -46,6 +49,7 @@ export const mockKerntaken: Kerntaak[] = [
       {
         id: 'K2-W1',
         naam: 'installeert',
+        beoordelaars: ['mvanderblonk'],
         criteria: [
           { id: 'K2-W1-C1', omschrijving: 'Installeren', uitleg: 'Infrastructuurdevices zijn conform opdracht geïnstalleerd.' },
           { id: 'K2-W1-C2', omschrijving: 'Configureren', uitleg: 'Infrastructuurdevices zijn conform opdracht geconfigureerd.' },
@@ -55,6 +59,7 @@ export const mockKerntaken: Kerntaak[] = [
       {
         id: 'K2-W2',
         naam: 'beheert',
+        beoordelaars: ['mvanderblonk'],
         criteria: [
           { id: 'K2-W2-C1', omschrijving: 'Tools', uitleg: 'De juiste tools zijn correct gebruikt.' },
           { id: 'K2-W2-C2', omschrijving: 'Beheer', uitleg: 'De beheerwerkzaamheden zijn conform opdracht uitgevoerd.' },
