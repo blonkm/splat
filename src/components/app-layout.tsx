@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { UserCircle, LogOut } from 'lucide-react';
+import { UserCircle, LogOut, MessageSquare } from 'lucide-react';
 import {
   SidebarProvider,
   SidebarInset,
@@ -23,9 +23,21 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import { AppSidebar } from '@/components/app-sidebar';
 import { useAuth, AuthProvider } from '@/hooks/use-auth';
-import { mockBeoordelaars } from '@/lib/data';
+import { mockBeoordelaars, mockFeedbackItems } from '@/lib/data';
+import { useState } from 'react';
+import FeedbackForm from '@/app/feedback/feedback-form';
+import { FeedbackItem } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
+
 
 function UserMenu() {
   const { user, setUser } = useAuth();
@@ -103,6 +115,58 @@ function UserMenu() {
 }
 
 
+function FloatingFeedbackButton() {
+    const { user } = useAuth();
+    const { toast } = useToast();
+    const [isFormOpen, setIsFormOpen] = useState(false);
+
+    const handleAddFeedback = (newFeedback: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes'>) => {
+        if (!user) return;
+        const newItem: FeedbackItem = {
+            ...newFeedback,
+            id: `FB-${Date.now()}`,
+            authorId: user.id,
+            createdAt: new Date().toISOString(),
+            comments: [],
+            votes: 1,
+        };
+        mockFeedbackItems.unshift(newItem);
+        setIsFormOpen(false);
+        toast({
+            title: "Feedback Ontvangen",
+            description: "Bedankt voor je verzoek! Het is toegevoegd aan de lijst.",
+        });
+    }
+    
+    if (!user) return null;
+
+    return (
+        <>
+            <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+                <DialogContent className="sm:max-w-[425px]">
+                <DialogHeader>
+                    <DialogTitle>Deel je Feedback</DialogTitle>
+                    <DialogDescription>
+                        Heb je een idee, een bug gevonden, of een feature-verzoek? Laat het ons weten!
+                    </DialogDescription>
+                </DialogHeader>
+                <FeedbackForm onSubmit={handleAddFeedback} onCancel={() => setIsFormOpen(false)}/>
+                </DialogContent>
+            </Dialog>
+
+            <Button
+                onClick={() => setIsFormOpen(true)}
+                className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg"
+                size="icon"
+            >
+                <MessageSquare className="h-6 w-6" />
+                <span className="sr-only">Geef Feedback</span>
+            </Button>
+        </>
+    )
+}
+
+
 export function AppLayout({
   children,
 }: Readonly<{
@@ -122,6 +186,7 @@ export function AppLayout({
           <main className="flex flex-1 flex-col gap-4 p-4 sm:px-6 sm:py-0 md:gap-8">
             {children}
           </main>
+          <FloatingFeedbackButton />
         </SidebarInset>
       </SidebarProvider>
     </AuthProvider>
