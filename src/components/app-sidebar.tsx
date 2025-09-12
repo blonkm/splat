@@ -12,6 +12,7 @@ import {
   PlusCircle,
   FileText,
   MessageSquare,
+  Info,
 } from "lucide-react";
 
 import {
@@ -32,14 +33,18 @@ const menuItems = [
   { href: "/werkprocessen", label: "Werkprocessen", icon: ClipboardList },
   { href: "/bestanden", label: "Bestanden", icon: FileText },
   { href: "/feedback", label: "Feedback", icon: MessageSquare },
-  { href: "/instellingen", label: "Instellingen", icon: Settings },
 ];
+
+const secondaryMenuItems = [
+    { href: "/info", label: "Info", icon: Info },
+    { href: "/instellingen", label: "Instellingen", icon: Settings },
+]
 
 export function AppSidebar() {
   const pathname = usePathname();
   const isActive = (href: string) => {
-    // Special case for /beoordelen to match its sub-paths
-    if (href === "/beoordelen" || href === "/feedback") {
+    // Special case for some paths to match their sub-paths
+    if (["/beoordelen", "/feedback", "/studenten"].includes(href)) {
       return pathname.startsWith(href);
     }
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
@@ -66,6 +71,22 @@ export function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
+        </SidebarMenu>
+        <SidebarMenu className="mt-auto">
+            {secondaryMenuItems.map((item) => (
+                <SidebarMenuItem key={item.label}>
+                <SidebarMenuButton
+                    asChild
+                    isActive={isActive(item.href)}
+                    tooltip={{ children: item.label }}
+                >
+                    <Link href={item.href}>
+                    <item.icon />
+                    <span>{item.label}</span>
+                    </Link>
+                </SidebarMenuButton>
+                </SidebarMenuItem>
+            ))}
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter>
