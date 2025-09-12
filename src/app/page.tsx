@@ -29,7 +29,7 @@ import {
 } from 'recharts';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
 import type { Kerntaak, Beoordeling, Werkproces } from '@/lib/types';
-import { Users, ClipboardList, GraduationCap, FileWarning } from 'lucide-react';
+import { Users, ClipboardCheck, GraduationCap, FileWarning, CheckCircle, Edit } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useMemo } from 'react';
 import Image from 'next/image';
@@ -69,6 +69,16 @@ function LoggedInDashboard() {
     }
     return mockBeoordelingen.filter(b => b.beoordelaarIds.includes(user.id));
   }, [user]);
+
+  const { conceptCount, definitiefCount, ingevoerdCount } = useMemo(() => {
+    const allAssessments = user?.rol === 'examenfunctionaris' ? mockBeoordelingen : filteredBeoordelingen;
+    return {
+      conceptCount: allAssessments.filter(b => b.status === 'concept').length,
+      definitiefCount: allAssessments.filter(b => b.status === 'definitief').length,
+      ingevoerdCount: allAssessments.filter(b => b.status === 'ingevoerd').length,
+    }
+  }, [user, filteredBeoordelingen]);
+
 
   const averageGrade = (
     filteredBeoordelingen.reduce((acc, b) => acc + b.eindcijfer, 0) /
@@ -111,19 +121,17 @@ function LoggedInDashboard() {
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Kerntaken</CardTitle>
-            <ClipboardList className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Beoordelingsstatus</CardTitle>
+            <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold font-headline">
-              {mockKerntaken.length}
+             <div className="text-2xl font-bold font-headline">
+              {definitiefCount + ingevoerdCount} / {mockBeoordelingen.length}
             </div>
-            <p className="text-xs text-muted-foreground">
-              {
-                mockKerntaken.flatMap((kt) => kt.werkprocessen).length
-              }{' '}
-              werkprocessen
-            </p>
+            <div className="text-xs text-muted-foreground space-y-1 mt-1">
+                <div className="flex items-center gap-2"><Edit className="h-3 w-3"/><span>{conceptCount} in concept</span></div>
+                <div className="flex items-center gap-2"><CheckCircle className="h-3 w-3 text-green-600"/><span>{definitiefCount} definitief, {ingevoerdCount} ingevoerd</span></div>
+            </div>
           </CardContent>
         </Card>
         <Card>
