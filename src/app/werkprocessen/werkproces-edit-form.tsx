@@ -7,6 +7,8 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Werkproces, Beoordelaar } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface WerkprocesEditFormProps {
   werkproces: Werkproces;
@@ -35,12 +37,15 @@ export function WerkprocesEditForm({
   };
 
   const handleSubmit = () => {
+    if (selectedBeoordelaars.length !== 2) return;
     onSave({ ...werkproces, beoordelaars: selectedBeoordelaars });
     toast({
         title: "Wijzigingen Opgeslagen",
         description: `Beoordelaars voor ${werkproces.id} zijn bijgewerkt.`
     })
   };
+  
+  const canSave = selectedBeoordelaars.length === 2;
 
   return (
     <div className="space-y-6">
@@ -61,16 +66,26 @@ export function WerkprocesEditForm({
               htmlFor={`beoordelaar-${beoordelaar.id}`}
               className="font-normal w-full"
             >
-              {beoordelaar.naam}
+              {beoordelaar.naam} <span className="text-xs text-muted-foreground">({beoordelaar.rol})</span>
             </Label>
           </div>
         ))}
       </div>
+      
+      {!canSave && (
+        <Alert variant="destructive" className="flex items-center gap-4">
+            <AlertCircle className="h-5 w-5"/>
+            <AlertDescription>
+              Selecteer precies twee beoordelaars. U heeft er nu {selectedBeoordelaars.length} geselecteerd.
+            </AlertDescription>
+        </Alert>
+      )}
+
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           Annuleren
         </Button>
-        <Button type="button" onClick={handleSubmit}>
+        <Button type="button" onClick={handleSubmit} disabled={!canSave}>
           Opslaan
         </Button>
       </div>

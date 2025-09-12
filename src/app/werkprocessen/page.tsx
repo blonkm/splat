@@ -159,7 +159,7 @@ export default function WerkprocessenPage() {
             {selectedWerkproces && (
                 <WerkprocesEditForm
                     werkproces={selectedWerkproces}
-                    alleBeoordelaars={mockBeoordelaars.filter(b => b.rol === 'docent')}
+                    alleBeoordelaars={mockBeoordelaars}
                     onSave={handleSaveChanges}
                     onCancel={() => setIsEditDialogOpen(false)}
                 />
