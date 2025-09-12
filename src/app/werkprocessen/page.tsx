@@ -24,13 +24,14 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
-import type { Werkproces, Kerntaak, Beoordelaar } from '@/lib/types';
+import type { Werkproces } from '@/lib/types';
 import { useAuth } from '@/hooks/use-auth';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 
 export default function WerkprocessenPage() {
   const { user } = useAuth();
-  const [kerntaken, setKerntaken] = useState(mockKerntaken);
+  // We use a state key to force a re-render when data changes.
+  const [_, setForceRender] = useState(0);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedWerkproces, setSelectedWerkproces] = useState<Werkproces | null>(null);
 
@@ -44,14 +45,6 @@ export default function WerkprocessenPage() {
   };
   
   const handleSaveChanges = (updatedWerkproces: Werkproces) => {
-    setKerntaken(prevKerntaken => {
-        return prevKerntaken.map(kt => ({
-            ...kt,
-            werkprocessen: kt.werkprocessen.map(wp => 
-                wp.id === updatedWerkproces.id ? updatedWerkproces : wp
-            )
-        }));
-    });
     // Update the mock data source directly
     const kerntaakIndex = mockKerntaken.findIndex(kt => kt.werkprocessen.some(wp => wp.id === updatedWerkproces.id));
     if (kerntaakIndex !== -1) {
@@ -62,6 +55,8 @@ export default function WerkprocessenPage() {
     }
     
     setIsEditDialogOpen(false);
+    // Force a re-render to show the updated data
+    setForceRender(c => c + 1);
   }
 
   return (
@@ -82,10 +77,10 @@ export default function WerkprocessenPage() {
       <div className="space-y-4">
         <Accordion
           type="multiple"
-          defaultValue={kerntaken.map((kt) => kt.id)}
+          defaultValue={mockKerntaken.map((kt) => kt.id)}
           className="w-full space-y-4"
         >
-          {kerntaken.map((kerntaak) => (
+          {mockKerntaken.map((kerntaak) => (
             <AccordionItem
               value={kerntaak.id}
               key={kerntaak.id}
