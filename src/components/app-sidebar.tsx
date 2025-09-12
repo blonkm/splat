@@ -11,6 +11,7 @@ import {
   BookOpenCheck,
   PlusCircle,
   FileText,
+  MessageSquare,
 } from "lucide-react";
 
 import {
@@ -30,6 +31,7 @@ const menuItems = [
   { href: "/beoordelen", label: "Beoordelen", icon: BookOpenCheck },
   { href: "/werkprocessen", label: "Werkprocessen", icon: ClipboardList },
   { href: "/bestanden", label: "Bestanden", icon: FileText },
+  { href: "/feedback", label: "Feedback", icon: MessageSquare },
   { href: "/instellingen", label: "Instellingen", icon: Settings },
 ];
 
@@ -37,8 +39,8 @@ export function AppSidebar() {
   const pathname = usePathname();
   const isActive = (href: string) => {
     // Special case for /beoordelen to match its sub-paths
-    if (href === "/beoordelen") {
-      return pathname.startsWith("/beoordelen");
+    if (href === "/beoordelen" || href === "/feedback") {
+      return pathname.startsWith(href);
     }
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   };

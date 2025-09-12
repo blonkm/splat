@@ -63,3 +63,22 @@ export interface Formulier {
   url: string;
   restricted?: boolean;
 }
+
+export type FeedbackStatus = 'open' | 'in-progress' | 'done' | 'wont-do';
+export type FeedbackType = 'feature' | 'bug' | 'idea';
+
+export interface FeedbackItem {
+  id: string;
+  title: string;
+  description: string;
+  type: FeedbackType;
+  status: FeedbackStatus;
+  votes: number;
+  authorId: string;
+  createdAt: string;
+  comments: {
+    authorId: string;
+    comment: string;
+    createdAt: string;
+  }[];
+}
