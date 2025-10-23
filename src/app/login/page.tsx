@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -36,7 +37,7 @@ export default function LoginPage() {
       router.push('/'); // Redirect to dashboard after login
     } catch (signInError: any) {
       // If sign in fails because the user does not exist, create a new account
-      if (signInError.code === 'auth/user-not-found') {
+      if (signInError.code === 'auth/user-not-found' || signInError.code === 'auth/invalid-credential') {
         try {
           await createUserWithEmailAndPassword(auth, email, password);
           toast({
@@ -45,11 +46,19 @@ export default function LoginPage() {
           });
           router.push('/'); // Redirect to dashboard
         } catch (signUpError: any) {
-          setError(signUpError.message);
+          let friendlyMessage = signUpError.message;
+          if (signUpError.code === 'auth/weak-password') {
+            friendlyMessage = 'Het wachtwoord is te zwak. Gebruik minimaal 6 karakters.';
+          }
+          setError(friendlyMessage);
         }
       } else {
-        // Handle other sign-in errors (e.g., wrong password)
-        setError(signInError.message);
+        // Handle other sign-in errors (e.g., wrong password for an existing user)
+        let friendlyMessage = signInError.message;
+        if (signInError.code === 'auth/wrong-password' || signInError.code === 'auth/invalid-credential') {
+            friendlyMessage = 'Het ingevoerde wachtwoord is onjuist. Probeer het opnieuw.';
+        }
+        setError(friendlyMessage);
       }
     } finally {
       setIsLoading(false);
@@ -94,12 +103,13 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
+                placeholder="Kies een wachtwoord (min. 6 karakters)"
               />
             </div>
           </CardContent>
           <CardFooter>
             <Button className="w-full" type="submit" disabled={isLoading}>
-              {isLoading ? 'Bezig met inloggen...' : 'Inloggen'}
+              {isLoading ? 'Bezig met inloggen...' : 'Inloggen of Registreren'}
             </Button>
           </CardFooter>
         </form>
