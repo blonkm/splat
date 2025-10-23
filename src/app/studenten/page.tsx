@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import { mockBeoordelingen, mockStudenten } from '@/lib/data';
 import { Student } from '@/lib/types';
 import { collection, writeBatch, doc } from 'firebase/firestore';
@@ -100,12 +100,7 @@ export default function StudentenPage() {
       });
       setIsFormOpen(false);
     } catch (error) {
-      console.error("Error adding student: ", error);
-      toast({
-        variant: 'destructive',
-        title: 'Fout bij toevoegen',
-        description: 'Er is iets misgegaan bij het toevoegen van de student.',
-      });
+      // This will now be handled by the non-blocking update's error handler
     }
   };
 
@@ -130,12 +125,12 @@ export default function StudentenPage() {
         description: `${mockStudenten.length} studenten zijn geïmporteerd in de database.`,
       });
     } catch (error) {
-      console.error("Error importing students: ", error);
-      toast({
-        variant: 'destructive',
-        title: 'Fout bij importeren',
-        description: 'Er is iets misgegaan bij het importeren van de studenten.',
-      });
+        const contextualError = new FirestorePermissionError({
+            operation: 'write', // Batch write can be considered a 'write' operation
+            path: 'studenten', // The collection path
+            requestResourceData: {info: `Batch import of ${mockStudenten.length} students.`}
+        });
+        errorEmitter.emit('permission-error', contextualError);
     } finally {
       setIsImporting(false);
     }
