@@ -1,43 +1,36 @@
 /**
- * @fileOverview Firestore Security Rules for the learning program application.
+ * @fileoverview Firestore Security Rules for the application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict ownership model for student-related data (Beoordeling, BeoordelingsResultaat),
- * while allowing public read access to course-related data (Kerntaak, Werkproces, Beoordelingscriterium).
+ * This ruleset enforces a strict user-ownership model for student-related data
+ * and public read-only access for learning program data.
  *
  * Data Structure:
- * The Firestore database is structured as follows:
- * - /kerntaken/{kerntaakId}
- * - /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}
- * - /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}
- * - /studenten/{studentId}
- * - /studenten/{studentId}/beoordelingen/{beoordelingId}
- * - /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}
+ * - /kerntaken/{kerntaakId}: Public collection of core tasks.
+ * - /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}: Public subcollection of work processes.
+ * - /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}: Public subcollection of assessment criteria.
+ * - /studenten/{studentId}: Private collection of student data, accessible only to the student themselves.
+ * - /studenten/{studentId}/beoordelingen/{beoordelingId}: Private subcollection of assessments, accessible only to the student.
+ * - /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}: Private subcollection of assessment results, accessible only to the student.
  *
  * Key Security Decisions:
- * - Course-related data (Kerntaak, Werkproces, Beoordelingscriterium) is publicly readable.
- * - Student-related data is strictly controlled by student ownership, derived from the path.
- * - Listing student-related data is allowed only for the owner.
- * - Schema validation is relaxed for rapid prototyping, focusing on authorization-critical fields.
+ * - Students can only access their own student document and associated subcollections.
+ * - Core task, work process and assessment criteria data is publicly readable.
+ * - Listing of student documents is disallowed for privacy reasons.
  *
  * Denormalization for Authorization:
- * The path-based structure for student data eliminates the need for denormalization or `get()` calls
- * to determine ownership. The student ID is directly available in the path.
- *
- * Structural Segregation:
- * The application uses separate top-level collections for course-related data (public) and student-related data (private).
+ * - The path-based structure for student data (/studenten/{studentId}/...) inherently denormalizes the student ID, making authorization checks simple and efficient without requiring additional `get()` calls.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows public read access to core tasks, and restricts write access.
+     * @description Allows read access to all kerntaken.
      * @path /kerntaken/{kerntaakId}
-     * @allow (get, list): Any user can read the core tasks.
-     * @allow (create, update, delete): No one can create, update, or delete core tasks.
-     * @deny (create, update, delete): Any user attempting to modify core tasks.
-     * @principle Allows public read for core task information; write access is not granted.
+     * @allow (get, list): if true (public read).
+     * @deny (create, update, delete): if false (owner-only writes, none for this collection).
+     * @principle Public read access for learning program data.
      */
     match /kerntaken/{kerntaakId} {
       allow get, list: if true;
@@ -45,12 +38,11 @@ service cloud.firestore {
     }
 
     /**
-     * @description Allows public read access to work processes, and restricts write access.
+     * @description Allows read access to all werkprocessen under a kerntaak.
      * @path /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}
-     * @allow (get, list): Any user can read the work processes.
-     * @allow (create, update, delete): No one can create, update, or delete work processes.
-     * @deny (create, update, delete): Any user attempting to modify work processes.
-     * @principle Allows public read for work process information; write access is not granted.
+     * @allow (get, list): if true (public read).
+     * @deny (create, update, delete): if false (owner-only writes, none for this collection).
+     * @principle Public read access for learning program data.
      */
     match /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId} {
       allow get, list: if true;
@@ -58,12 +50,11 @@ service cloud.firestore {
     }
 
     /**
-     * @description Allows public read access to assessment criteria, and restricts write access.
+     * @description Allows read access to all beoordelingscriteria under a werkproces.
      * @path /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}
-     * @allow (get, list): Any user can read the assessment criteria.
-     * @allow (create, update, delete): No one can create, update, or delete assessment criteria.
-     * @deny (create, update, delete): Any user attempting to modify assessment criteria.
-     * @principle Allows public read for assessment criteria information; write access is not granted.
+     * @allow (get, list): if true (public read).
+     * @deny (create, update, delete): if false (owner-only writes, none for this collection).
+     * @principle Public read access for learning program data.
      */
     match /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId} {
       allow get, list: if true;
@@ -71,51 +62,56 @@ service cloud.firestore {
     }
 
     /**
-     * @description Allows a student to create their own document, and restricts write access to others.
+     * @description Restricts access to student documents to the owner student.
      * @path /studenten/{studentId}
-     * @allow (create): A user can create their own student document if the studentId matches their auth UID.
-     * @allow (get, list): No read access is granted here.
-     * @allow (update, delete): No one can update or delete student documents.
-     * @deny (create): A user cannot create a student document with an ID that doesn't match their auth UID.
-     * @deny (update, delete): Any user attempting to modify student documents.
-     * @principle Enforces ownership for student documents.
+     * @allow (create): if isSignedIn() && request.auth.uid == studentId;
+     * @allow (get): if isOwner(studentId);
+     * @deny (list): if true;
+     * @allow (update, delete): if isExistingOwner(studentId);
+     * @deny (create): if !(isSignedIn() && request.auth.uid == studentId);
+     * @deny (update, delete): if !isExistingOwner(studentId);
+     * @principle Enforces document ownership for writes, restricts listing for privacy.
      */
     match /studenten/{studentId} {
-      allow get, list: if false;
-      allow create: if isOwner(studentId);
-      allow update, delete: if false;
+      allow get: if isOwner(studentId);
+      allow list: if false;
+      allow create: if isSignedIn() && request.auth.uid == studentId;
+      allow update: if isExistingOwner(studentId);
+      allow delete: if isExistingOwner(studentId);
     }
 
     /**
-     * @description Allows a student to manage their own assessments.
+     * @description Restricts access to beoordelingen to the owner student.
      * @path /studenten/{studentId}/beoordelingen/{beoordelingId}
-     * @allow (get, list): A student can read their own assessments.
-     * @allow (create): A student can create new assessment with path equals to their id.
-     * @allow (update, delete): A student can update or delete their own existing assessments.
-     * @deny (create): A user cannot create an assessment with an ID that doesn't match their auth UID.
-     * @deny (update, delete): A user cannot modify an assessment they do not own.
-     * @principle Enforces ownership for assessments.
+     * @allow (get, list): if isOwner(studentId);
+     * @allow (create): if isOwner(studentId);
+     * @allow (update, delete): if isExistingOwner(studentId);
+     * @deny (create): if !isOwner(studentId);
+     * @deny (update, delete): if !isExistingOwner(studentId);
+     * @principle Enforces document ownership for writes, restricts listing for privacy.
      */
     match /studenten/{studentId}/beoordelingen/{beoordelingId} {
       allow get, list: if isOwner(studentId);
       allow create: if isOwner(studentId);
-      allow update, delete: if isExistingOwner(studentId);
+      allow update: if isExistingOwner(studentId);
+      allow delete: if isExistingOwner(studentId);
     }
 
     /**
-     * @description Allows a student to manage their own assessment results.
+     * @description Restricts access to beoordelingsresultaten to the owner student.
      * @path /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}
-     * @allow (get, list): A student can read their own assessment results.
-     * @allow (create): A student can create new assessment result with path equals to their id.
-     * @allow (update, delete): A student can update or delete their own existing assessment results.
-     * @deny (create): A user cannot create an assessment result with an ID that doesn't match their auth UID.
-     * @deny (update, delete): A user cannot modify an assessment result they do not own.
-     * @principle Enforces ownership for assessment results.
+     * @allow (get, list): if isOwner(studentId);
+     * @allow (create): if isOwner(studentId);
+     * @allow (update, delete): if isExistingOwner(studentId);
+     * @deny (create): if !isOwner(studentId);
+     * @deny (update, delete): if !isExistingOwner(studentId);
+     * @principle Enforces document ownership for writes, restricts listing for privacy.
      */
     match /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId} {
       allow get, list: if isOwner(studentId);
       allow create: if isOwner(studentId);
-      allow update, delete: if isExistingOwner(studentId);
+      allow update: if isExistingOwner(studentId);
+      allow delete: if isExistingOwner(studentId);
     }
 
     // Helper functions
@@ -124,11 +120,11 @@ service cloud.firestore {
     }
 
     function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
+      return request.auth.uid == userId;
     }
 
     function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
+        return isOwner(userId) && resource != null;
     }
   }
 }
