@@ -1,4 +1,3 @@
-
 import type { Formulier } from '../types';
 
 const BUCKET_URL = 'https://storage.cloud.google.com/examen-epi/formulieren';

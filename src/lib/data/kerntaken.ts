@@ -1,4 +1,3 @@
-
 import type { Kerntaak } from '../types';
 
 export const mockKerntaken: Kerntaak[] = [
