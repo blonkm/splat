@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ArrowUpDown } from 'lucide-react';
+import { PlusCircle, ArrowUpDown, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -30,9 +30,9 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { mockBeoordelingen } from '@/lib/data';
+import { mockBeoordelingen, mockStudenten } from '@/lib/data';
 import { Student } from '@/lib/types';
-import { collection, addDoc } from 'firebase/firestore';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -70,6 +70,7 @@ function StudentenTableSkeleton() {
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -83,7 +84,16 @@ export default function StudentenPage() {
   const handleAddStudent = async (data: Omit<Student, 'id'>) => {
     if (!studentenQuery) return;
     try {
-      addDocumentNonBlocking(studentenQuery, data);
+      // Use the student's ID from mock data if it exists, otherwise let firestore generate one.
+      // This is not ideal for production, but works for this import scenario.
+      const studentData = mockStudenten.find(s => s.email === data.email);
+      if(studentData?.id && firestore) {
+        // We use setDoc with a specific ID from the mock data
+        await doc(firestore, 'studenten', studentData.id);
+      } else {
+         addDocumentNonBlocking(studentenQuery, data);
+      }
+
       toast({
         title: 'Student Toegevoegd',
         description: `${data.voornaam} ${data.achternaam} is succesvol aan de database toegevoegd.`,
@@ -96,6 +106,38 @@ export default function StudentenPage() {
         title: 'Fout bij toevoegen',
         description: 'Er is iets misgegaan bij het toevoegen van de student.',
       });
+    }
+  };
+
+  const handleImportStudents = async () => {
+    if (!firestore || isImporting) return;
+    setIsImporting(true);
+
+    try {
+      const batch = writeBatch(firestore);
+      const studentenCollectionRef = collection(firestore, 'studenten');
+
+      mockStudenten.forEach(student => {
+        const studentRef = doc(studentenCollectionRef, student.id);
+        const { id, ...studentData } = student;
+        batch.set(studentRef, studentData);
+      });
+
+      await batch.commit();
+
+      toast({
+        title: 'Import Succesvol',
+        description: `${mockStudenten.length} studenten zijn geïmporteerd in de database.`,
+      });
+    } catch (error) {
+      console.error("Error importing students: ", error);
+      toast({
+        variant: 'destructive',
+        title: 'Fout bij importeren',
+        description: 'Er is iets misgegaan bij het importeren van de studenten.',
+      });
+    } finally {
+      setIsImporting(false);
     }
   };
 
@@ -156,6 +198,14 @@ export default function StudentenPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
+           {studenten && studenten.length === 0 && !isLoading && (
+            <Button size="sm" className="h-8 gap-1" onClick={handleImportStudents} disabled={isImporting}>
+              <Upload className="h-3.5 w-3.5" />
+              <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                {isImporting ? 'Importeren...' : 'Importeer Mock Studenten'}
+              </span>
+            </Button>
+          )}
           <Button size="sm" className="h-8 gap-1" onClick={() => setIsFormOpen(true)}>
             <PlusCircle className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
