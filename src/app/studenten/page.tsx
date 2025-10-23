@@ -158,8 +158,8 @@ export default function StudentenPage() {
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         if (sortConfig.key === 'naam') {
-          const nameA = `${a.achternaam}, ${a.voornaam}`;
-          const nameB = `${b.achternaam}, ${b.voornaam}`;
+           const nameA = a.naam;
+           const nameB = b.naam;
            if (nameA < nameB) {
               return sortConfig.direction === 'ascending' ? -1 : 1;
             }
