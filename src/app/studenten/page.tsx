@@ -6,6 +6,13 @@ import Link from 'next/link';
 import { PlusCircle, ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
   Card,
   CardContent,
   CardDescription,
@@ -25,7 +32,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { mockBeoordelingen } from '@/lib/data';
 import { Student } from '@/lib/types';
-import { collection } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
+import { StudentForm } from './student-form';
+import { useToast } from '@/hooks/use-toast';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+
 
 type SortKey = 'naam' | 'progress';
 type SortDirection = 'ascending' | 'descending';
@@ -58,7 +69,9 @@ function StudentenTableSkeleton() {
 
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const firestore = useFirestore();
+  const { toast } = useToast();
 
   const studentenQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -66,6 +79,25 @@ export default function StudentenPage() {
   }, [firestore]);
   
   const { data: studenten, isLoading } = useCollection<Student>(studentenQuery);
+
+  const handleAddStudent = async (data: Omit<Student, 'id'>) => {
+    if (!studentenQuery) return;
+    try {
+      addDocumentNonBlocking(studentenQuery, data);
+      toast({
+        title: 'Student Toegevoegd',
+        description: `${data.naam} is succesvol aan de database toegevoegd.`,
+      });
+      setIsFormOpen(false);
+    } catch (error) {
+      console.error("Error adding student: ", error);
+      toast({
+        variant: 'destructive',
+        title: 'Fout bij toevoegen',
+        description: 'Er is iets misgegaan bij het toevoegen van de student.',
+      });
+    }
+  };
 
 
   const studentsWithProgress = useMemo(() => {
@@ -124,7 +156,7 @@ export default function StudentenPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" className="h-8 gap-1">
+          <Button size="sm" className="h-8 gap-1" onClick={() => setIsFormOpen(true)}>
             <PlusCircle className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
               Nieuwe Student
@@ -193,7 +225,18 @@ export default function StudentenPage() {
             )}
         </CardContent>
       </Card>
+      
+      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Nieuwe Student Toevoegen</DialogTitle>
+            <DialogDescription>
+              Voer de gegevens van de nieuwe student in. Klik op opslaan als je klaar bent.
+            </DialogDescription>
+          </DialogHeader>
+          <StudentForm onSubmit={handleAddStudent} onCancel={() => setIsFormOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
-

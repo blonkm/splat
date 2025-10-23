@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Kerntaak": {
@@ -91,11 +92,7 @@
       "type": "object",
       "description": "Represents a student in the learning program.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the Student entity."
-        },
-        "name": {
+        "naam": {
           "type": "string",
           "description": "Name of the student."
         },
@@ -103,12 +100,16 @@
           "type": "string",
           "description": "Email address of the student.",
           "format": "email"
+        },
+        "klas": {
+          "type": "string",
+          "description": "The class or group the student belongs to."
         }
       },
       "required": [
-        "id",
-        "name",
-        "email"
+        "naam",
+        "email",
+        "klas"
       ]
     },
     "Beoordeling": {
