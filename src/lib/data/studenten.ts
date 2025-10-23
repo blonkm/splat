@@ -1,3 +1,4 @@
+
 import type { Student } from '../types';
 
 export const mockStudenten: Student[] = [
