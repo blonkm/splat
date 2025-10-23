@@ -36,7 +36,6 @@ import { collection, writeBatch, doc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
-import { getAuth, signInAnonymously } from 'firebase/auth';
 
 
 type SortKey = 'naam' | 'progress';
@@ -76,7 +75,6 @@ export default function StudentenPage() {
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
 
-  // The query will only be created if the user is logged in (and firestore is available)
   const studentenQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     return collection(firestore, 'studenten');
@@ -109,7 +107,7 @@ export default function StudentenPage() {
 
       mockStudenten.forEach(student => {
         const { id, ...studentData } = student;
-        const studentRef = doc(studentenCollectionRef, id); // Use explicit ID
+        const studentRef = doc(studentenCollectionRef, id);
         batch.set(studentRef, studentData);
       });
 
@@ -121,8 +119,8 @@ export default function StudentenPage() {
       });
     } catch (error) {
         const contextualError = new FirestorePermissionError({
-            operation: 'write', // Batch write can be considered a 'write' operation
-            path: 'studenten', // The collection path
+            operation: 'write',
+            path: 'studenten',
             requestResourceData: {info: `Batch import of ${mockStudenten.length} students.`}
         });
         errorEmitter.emit('permission-error', contextualError);
@@ -195,20 +193,6 @@ export default function StudentenPage() {
     );
   };
   
-  const handleLogin = async () => {
-    const auth = getAuth();
-    try {
-      await signInAnonymously(auth);
-    } catch (error) {
-      console.error("Anonymous sign-in failed", error);
-      toast({
-        variant: "destructive",
-        title: "Inloggen Mislukt",
-        description: "Kon niet anoniem inloggen. Probeer het opnieuw.",
-      });
-    }
-  };
-
   const isLoading = isUserLoading || isStudentenLoading;
 
   if (!user && !isUserLoading) {
@@ -223,9 +207,11 @@ export default function StudentenPage() {
           </CardHeader>
           <CardContent>
             <p className="mb-4 text-muted-foreground">Log in om de lijst met studenten te zien en te beheren.</p>
-             <Button onClick={handleLogin}>
-              <LogIn className="mr-2 h-4 w-4" />
-              Inloggen
+             <Button asChild>
+                <Link href="/login">
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Inloggen
+                </Link>
             </Button>
           </CardContent>
         </Card>
@@ -330,5 +316,3 @@ export default function StudentenPage() {
     </>
   );
 }
-
-    

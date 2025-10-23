@@ -31,20 +31,12 @@ import { useState } from 'react';
 import FeedbackForm from '@/app/feedback/feedback-form';
 import { FeedbackItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { signInAnonymously, signOut } from 'firebase/auth';
+import { signOut } from 'firebase/auth';
 
 
 function UserMenu() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
-
-  const handleLogin = async () => {
-    try {
-      await signInAnonymously(auth);
-    } catch (error) {
-      console.error("Anonymous sign-in failed", error);
-    }
-  };
 
   const handleLogout = async () => {
     try {
@@ -61,9 +53,11 @@ function UserMenu() {
 
   if (!user) {
     return (
-        <Button onClick={handleLogin}>
+        <Button asChild>
+          <Link href="/login">
             <LogIn className="mr-2 h-4 w-4" />
             Inloggen
+          </Link>
         </Button>
     )
   }
