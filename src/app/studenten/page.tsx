@@ -157,6 +157,18 @@ export default function StudentenPage() {
     let sortableItems = [...studentsWithProgress];
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
+        if (sortConfig.key === 'naam') {
+          const nameA = `${a.achternaam}, ${a.voornaam}`;
+          const nameB = `${b.achternaam}, ${b.voornaam}`;
+           if (nameA < nameB) {
+              return sortConfig.direction === 'ascending' ? -1 : 1;
+            }
+            if (nameA > nameB) {
+              return sortConfig.direction === 'ascending' ? 1 : -1;
+            }
+            return 0;
+        }
+
         if (a[sortConfig.key] < b[sortConfig.key]) {
           return sortConfig.direction === 'ascending' ? -1 : 1;
         }
@@ -285,3 +297,4 @@ export default function StudentenPage() {
     </>
   );
 }
+
