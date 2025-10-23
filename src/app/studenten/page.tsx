@@ -3,7 +3,7 @@
 
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ArrowUpDown, Upload } from 'lucide-react';
+import { PlusCircle, ArrowUpDown, Upload, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -29,13 +29,14 @@ import {
 } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useCollection, useFirestore, useMemoFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, FirestorePermissionError, errorEmitter, useUser } from '@/firebase';
 import { mockBeoordelingen, mockStudenten } from '@/lib/data';
 import { Student } from '@/lib/types';
 import { collection, writeBatch, doc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { getAuth, signInAnonymously } from 'firebase/auth';
 
 
 type SortKey = 'naam' | 'progress';
@@ -73,26 +74,20 @@ export default function StudentenPage() {
   const [isImporting, setIsImporting] = useState(false);
   const firestore = useFirestore();
   const { toast } = useToast();
+  const { user, isUserLoading } = useUser();
 
+  // The query will only be created if the user is logged in (and firestore is available)
   const studentenQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !user) return null;
     return collection(firestore, 'studenten');
-  }, [firestore]);
+  }, [firestore, user]);
   
-  const { data: studenten, isLoading } = useCollection<Student>(studentenQuery);
+  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(studentenQuery);
 
   const handleAddStudent = async (data: Omit<Student, 'id'>) => {
     if (!studentenQuery) return;
     try {
-      // Use the student's ID from mock data if it exists, otherwise let firestore generate one.
-      // This is not ideal for production, but works for this import scenario.
-      const studentData = mockStudenten.find(s => s.email === data.email);
-      if(studentData?.id && firestore) {
-        // We use setDoc with a specific ID from the mock data
-        await doc(firestore, 'studenten', studentData.id);
-      } else {
-         addDocumentNonBlocking(studentenQuery, data);
-      }
+      addDocumentNonBlocking(studentenQuery, data);
 
       toast({
         title: 'Student Toegevoegd',
@@ -113,8 +108,8 @@ export default function StudentenPage() {
       const studentenCollectionRef = collection(firestore, 'studenten');
 
       mockStudenten.forEach(student => {
-        const studentRef = doc(studentenCollectionRef, student.id);
         const { id, ...studentData } = student;
+        const studentRef = doc(studentenCollectionRef, id); // Use explicit ID
         batch.set(studentRef, studentData);
       });
 
@@ -199,6 +194,44 @@ export default function StudentenPage() {
       <ArrowUpDown className="ml-2 h-4 w-4" />
     );
   };
+  
+  const handleLogin = async () => {
+    const auth = getAuth();
+    try {
+      await signInAnonymously(auth);
+    } catch (error) {
+      console.error("Anonymous sign-in failed", error);
+      toast({
+        variant: "destructive",
+        title: "Inloggen Mislukt",
+        description: "Kon niet anoniem inloggen. Probeer het opnieuw.",
+      });
+    }
+  };
+
+  const isLoading = isUserLoading || isStudentenLoading;
+
+  if (!user && !isUserLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-center">
+        <Card className="w-full max-w-md">
+           <CardHeader>
+            <CardTitle className="font-headline">Studentenoverzicht</CardTitle>
+            <CardDescription>
+              U moet ingelogd zijn om deze pagina te bekijken.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="mb-4 text-muted-foreground">Log in om de lijst met studenten te zien en te beheren.</p>
+             <Button onClick={handleLogin}>
+              <LogIn className="mr-2 h-4 w-4" />
+              Inloggen
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -298,3 +331,4 @@ export default function StudentenPage() {
   );
 }
 
+    
