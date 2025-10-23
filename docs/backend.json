@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "Kerntaak": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Kerntaak",
+      "type": "object",
+      "description": "Represents a core task within the learning program.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Kerntaak entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the core task."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the core task."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ]
+    },
+    "Werkproces": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Werkproces",
+      "type": "object",
+      "description": "Represents a work process associated with a core task.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Werkproces entity."
+        },
+        "kerntaakId": {
+          "type": "string",
+          "description": "Reference to Kerntaak. (Relationship: Kerntaak 1:N Werkproces)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the work process."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the work process."
+        }
+      },
+      "required": [
+        "id",
+        "kerntaakId",
+        "name",
+        "description"
+      ]
+    },
+    "Beoordelingscriterium": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Beoordelingscriterium",
+      "type": "object",
+      "description": "Represents a criterion used for evaluating a work process.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Beoordelingscriterium entity."
+        },
+        "werkprocesId": {
+          "type": "string",
+          "description": "Reference to Werkproces. (Relationship: Werkproces 1:N Beoordelingscriterium)"
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the assessment criteria."
+        },
+        "maxScore": {
+          "type": "number",
+          "description": "The maximum possible score for this criteria."
+        }
+      },
+      "required": [
+        "id",
+        "werkprocesId",
+        "description",
+        "maxScore"
+      ]
+    },
+    "Student": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Student",
+      "type": "object",
+      "description": "Represents a student in the learning program.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Student entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the student."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the student.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email"
+      ]
+    },
+    "Beoordeling": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Beoordeling",
+      "type": "object",
+      "description": "Represents an assessment of a student's performance on a work process.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Beoordeling entity."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to Student. (Relationship: Student 1:N Beoordeling)"
+        },
+        "werkprocesId": {
+          "type": "string",
+          "description": "Reference to Werkproces. (Relationship: Werkproces 1:N Beoordeling)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date of the assessment.",
+          "format": "date-time"
+        },
+        "totalScore": {
+          "type": "number",
+          "description": "The total score that was given to the student for this assessment"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "werkprocesId",
+        "date",
+        "totalScore"
+      ]
+    },
+    "BeoordelingsResultaat": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BeoordelingsResultaat",
+      "type": "object",
+      "description": "Represents the result of a single beoordelingscriterium within a beoordeling.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the BeoordelingsResultaat entity."
+        },
+        "beoordelingId": {
+          "type": "string",
+          "description": "Reference to Beoordeling. (Relationship: Beoordeling 1:N BeoordelingsResultaat)"
+        },
+        "beoordelingscriteriumId": {
+          "type": "string",
+          "description": "Reference to Beoordelingscriterium. (Relationship: Beoordelingscriterium 1:N BeoordelingsResultaat)"
+        },
+        "score": {
+          "type": "number",
+          "description": "The score given for this specific criterium."
+        }
+      },
+      "required": [
+        "id",
+        "beoordelingId",
+        "beoordelingscriteriumId",
+        "score"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/kerntaken/{kerntaakId}",
+        "definition": {
+          "entityName": "Kerntaak",
+          "schema": {
+            "$ref": "#/backend/entities/Kerntaak"
+          },
+          "description": "Stores core tasks. Top-level collection.",
+          "params": [
+            {
+              "name": "kerntaakId",
+              "description": "The unique identifier for the core task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}",
+        "definition": {
+          "entityName": "Werkproces",
+          "schema": {
+            "$ref": "#/backend/entities/Werkproces"
+          },
+          "description": "Stores work processes associated with a core task.",
+          "params": [
+            {
+              "name": "kerntaakId",
+              "description": "The unique identifier for the core task."
+            },
+            {
+              "name": "werkprocesId",
+              "description": "The unique identifier for the work process."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}",
+        "definition": {
+          "entityName": "Beoordelingscriterium",
+          "schema": {
+            "$ref": "#/backend/entities/Beoordelingscriterium"
+          },
+          "description": "Stores assessment criteria for a specific work process.",
+          "params": [
+            {
+              "name": "kerntaakId",
+              "description": "The unique identifier for the core task."
+            },
+            {
+              "name": "werkprocesId",
+              "description": "The unique identifier for the work process."
+            },
+            {
+              "name": "beoordelingscriteriumId",
+              "description": "The unique identifier for the beoordelingscriterium."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/studenten/{studentId}",
+        "definition": {
+          "entityName": "Student",
+          "schema": {
+            "$ref": "#/backend/entities/Student"
+          },
+          "description": "Stores student data. Top-level collection.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The unique identifier for the student."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/studenten/{studentId}/beoordelingen/{beoordelingId}",
+        "definition": {
+          "entityName": "Beoordeling",
+          "schema": {
+            "$ref": "#/backend/entities/Beoordeling"
+          },
+          "description": "Stores assessments for a student.  Path based ownership eliminates the need for `get()` calls in rules.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The unique identifier for the student."
+            },
+            {
+              "name": "beoordelingId",
+              "description": "The unique identifier for the assessment."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}",
+        "definition": {
+          "entityName": "BeoordelingsResultaat",
+          "schema": {
+            "$ref": "#/backend/entities/BeoordelingsResultaat"
+          },
+          "description": "Stores the results for individual assessment criteria within an assessment. Path based ownership eliminates the need for `get()` calls in rules.",
+          "params": [
+            {
+              "name": "studentId",
+              "description": "The unique identifier for the student."
+            },
+            {
+              "name": "beoordelingId",
+              "description": "The unique identifier for the assessment."
+            },
+            {
+              "name": "beoordelingsResultaatId",
+              "description": "The unique identifier for the beoordelings resultaat."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to manage core tasks (Kerntaak), work processes (Werkproces), assessment criteria (Beoordelingscriterium), students, assessments (Beoordeling), and assessment results (BeoordelingsResultaat). It uses hierarchical paths to represent relationships and denormalization where necessary to ensure authorization independence.  Specifically:\n\n*   **Kerntaak**: Top-level collection to store core tasks.\n*   **Werkproces**: Subcollection under each Kerntaak to store work processes related to that task. Includes the `kerntaakId` for easy querying.\n*   **Beoordelingscriterium**: Subcollection under each Werkproces to store assessment criteria. Includes the `werkprocesId`.\n*   **Studenten**: Top-level collection to store student data.\n*   **Beoordeling**: Subcollection under each Student to store assessments.  Includes `studentId` and `werkprocesId`.\n*   **BeoordelingsResultaat**: Subcollection under each Beoordeling to store the results for each assessment criterion within the assessment. Includes `beoordelingId` and `beoordelingscriteriumId`.\n\n**Authorization Independence and QAPs**:  The design favors path-based ownership for `Beoordeling` and `BeoordelingsResultaat` entities (Strategy C). There is no need for `get()` calls to other documents during authorization, as the path itself establishes the relationship and ownership. Since all documents in a collection share the same security requirements, the structure supports secure `list` operations (QAPs) by filtering based on the implicit ownership defined by the path.  No membership maps or custom claims are needed, adhering to DBAC principles.\n\nThe structure uses structural segregation by using top-level collections for entities such as `Kerntaak` and `Student` and subcollections to represent `1:N` relationships such as `Kerntaak 1:N Werkproces` and `Werkproces 1:N Beoordelingscriterium`."
+  }
+}
