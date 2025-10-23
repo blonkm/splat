@@ -21,18 +21,56 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
-import { mockStudenten, mockBeoordelingen } from '@/lib/data';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { mockBeoordelingen } from '@/lib/data';
 import { Student } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { collection } from 'firebase/firestore';
 
 type SortKey = 'naam' | 'progress';
 type SortDirection = 'ascending' | 'descending';
 
+function StudentenTableSkeleton() {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead><Skeleton className="h-6 w-24" /></TableHead>
+          <TableHead className="hidden md:table-cell"><Skeleton className="h-6 w-24" /></TableHead>
+          <TableHead><Skeleton className="h-6 w-24" /></TableHead>
+          <TableHead><span className="sr-only">Acties</span></TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {[...Array(5)].map((_, i) => (
+          <TableRow key={i}>
+            <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+            <TableCell className="hidden md:table-cell"><Skeleton className="h-5 w-48" /></TableCell>
+            <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+            <TableCell className="text-right"><Skeleton className="h-8 w-20" /></TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
+  const firestore = useFirestore();
+
+  const studentenQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'studenten');
+  }, [firestore]);
+  
+  const { data: studenten, isLoading } = useCollection<Student>(studentenQuery);
+
 
   const studentsWithProgress = useMemo(() => {
-    return mockStudenten.map(student => {
+    if (!studenten) return [];
+    return studenten.map(student => {
       const studentBeoordelingen = mockBeoordelingen.filter(
         (b) => b.studentId === student.id
       );
@@ -44,7 +82,7 @@ export default function StudentenPage() {
           : 0;
       return { ...student, progress };
     });
-  }, []);
+  }, [studenten]);
 
   const sortedStudents = useMemo(() => {
     let sortableItems = [...studentsWithProgress];
@@ -102,57 +140,60 @@ export default function StudentenPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>
-                  <Button variant="ghost" onClick={() => requestSort('naam')} className="px-0">
-                    Naam
-                    {getSortIndicator('naam')}
-                  </Button>
-                </TableHead>
-                <TableHead className="hidden md:table-cell">Email</TableHead>
-                <TableHead>
-                  <Button variant="ghost" onClick={() => requestSort('progress')} className="px-0">
-                    Voortgang
-                    {getSortIndicator('progress')}
-                  </Button>
-                </TableHead>
-                <TableHead>
-                  <span className="sr-only">Acties</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sortedStudents.map((student) => {
-                return (
-                  <TableRow key={student.id}>
-                    <TableCell className="font-medium">
-                      <Link href={`/studenten/${student.id}`} className="hover:underline">
-                        {student.naam}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="hidden md:table-cell">
-                      {student.email}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Progress value={student.progress} className="h-2 w-24" />
-                        <span className="text-xs text-muted-foreground">{Math.round(student.progress)}%</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                       <Button asChild variant="outline" size="sm">
-                          <Link href={`/beoordelen/eigen?studentId=${student.id}`}>Beoordeel</Link>
-                        </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+            {isLoading ? <StudentenTableSkeleton /> : (
+            <Table>
+                <TableHeader>
+                <TableRow>
+                    <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('naam')} className="px-0">
+                        Naam
+                        {getSortIndicator('naam')}
+                    </Button>
+                    </TableHead>
+                    <TableHead className="hidden md:table-cell">Email</TableHead>
+                    <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('progress')} className="px-0">
+                        Voortgang
+                        {getSortIndicator('progress')}
+                    </Button>
+                    </TableHead>
+                    <TableHead>
+                    <span className="sr-only">Acties</span>
+                    </TableHead>
+                </TableRow>
+                </TableHeader>
+                <TableBody>
+                {sortedStudents.map((student) => {
+                    return (
+                    <TableRow key={student.id}>
+                        <TableCell className="font-medium">
+                        <Link href={`/studenten/${student.id}`} className="hover:underline">
+                            {student.naam}
+                        </Link>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                        {student.email}
+                        </TableCell>
+                        <TableCell>
+                        <div className="flex items-center gap-2">
+                            <Progress value={student.progress} className="h-2 w-24" />
+                            <span className="text-xs text-muted-foreground">{Math.round(student.progress)}%</span>
+                        </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={`/beoordelen/eigen?studentId=${student.id}`}>Beoordeel</Link>
+                            </Button>
+                        </TableCell>
+                    </TableRow>
+                    );
+                })}
+                </TableBody>
+            </Table>
+            )}
         </CardContent>
       </Card>
     </>
   );
 }
+
