@@ -227,7 +227,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     
     toast({
         title: "Beoordeling Opgeslagen",
-        description: `De beoordeling voor ${selectedStudent?.naam} is opgeslagen.`,
+        description: `De beoordeling voor ${selectedStudent?.voornaam} ${selectedStudent?.achternaam} is opgeslagen.`,
     });
 
     router.push(`/studenten/${selectedStudentId}`);
@@ -315,7 +315,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             <SelectContent>
               {mockStudenten.map((student) => (
                 <SelectItem key={student.id} value={student.id}>
-                  {student.naam}
+                  {student.voornaam} {student.achternaam}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -402,7 +402,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                  <div className="flex justify-between items-start">
                     <div>
                         <CardTitle className="font-headline">{getWerkprocesDisplayName(selectedWerkproces)}</CardTitle>
-                        <CardDescription>{selectedStudent.naam} - <span className="capitalize">{selectedExamenType}</span></CardDescription>
+                        <CardDescription>{selectedStudent.voornaam} {selectedStudent.achternaam} - <span className="capitalize">{selectedExamenType}</span></CardDescription>
                     </div>
                     {existingBeoordeling && (
                          <Badge variant={existingBeoordeling.status === 'definitief' ? 'default' : existingBeoordeling.status === 'ingevoerd' ? 'success' : 'secondary'}>
@@ -605,7 +605,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             <Card>
               <CardHeader>
                 <CardTitle className="font-headline">Resultaat</CardTitle>
-                {selectedStudent && <CardDescription>Voor {selectedStudent.naam}</CardDescription>}
+                {selectedStudent && <CardDescription>Voor {selectedStudent.voornaam} {selectedStudent.achternaam}</CardDescription>}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex justify-between items-center">

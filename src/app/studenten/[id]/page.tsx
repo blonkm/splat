@@ -190,7 +190,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `resultaten_${student.id}_${student.naam.replace(/\s/g, '_')}.csv`);
+    link.setAttribute('download', `resultaten_${student.id}_${student.voornaam}_${student.achternaam}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -218,7 +218,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-headline">{student.naam}</h1>
+          <h1 className="text-2xl font-bold font-headline">{student.voornaam} {student.achternaam}</h1>
           <div className="flex items-center gap-4 text-sm text-muted-foreground">
             <div className="flex items-center gap-1">
               <User className="h-4 w-4" />

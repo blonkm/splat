@@ -86,7 +86,7 @@ export default function StudentenPage() {
       addDocumentNonBlocking(studentenQuery, data);
       toast({
         title: 'Student Toegevoegd',
-        description: `${data.naam} is succesvol aan de database toegevoegd.`,
+        description: `${data.voornaam} ${data.achternaam} is succesvol aan de database toegevoegd.`,
       });
       setIsFormOpen(false);
     } catch (error) {
@@ -112,7 +112,7 @@ export default function StudentenPage() {
               studentBeoordelingen.length) *
             100
           : 0;
-      return { ...student, progress };
+      return { ...student, progress, naam: `${student.voornaam} ${student.achternaam}` };
     });
   }, [studenten]);
 

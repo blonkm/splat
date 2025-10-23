@@ -181,7 +181,7 @@ function LoggedInDashboard() {
                     return (
                       <TableRow key={beoordeling.id}>
                         <TableCell className="font-medium">
-                          {student?.naam}
+                          {student ? `${student.voornaam} ${student.achternaam}` : 'Onbekende Student'}
                         </TableCell>
                         <TableCell>
                           {werkproces ? getWerkprocesDisplayName(werkproces) : 'Onbekend'}

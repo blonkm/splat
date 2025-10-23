@@ -21,7 +21,8 @@ export interface Kerntaak {
 
 export interface Student {
   id: string;
-  naam: string;
+  voornaam: string;
+  achternaam: string;
   email: string;
   klas: string;
 }

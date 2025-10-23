@@ -18,12 +18,13 @@ import { Student } from '@/lib/types';
 
 
 const studentSchema = z.object({
-  naam: z.string().min(2, { message: "Naam moet minimaal 2 karakters lang zijn." }),
+  voornaam: z.string().min(2, { message: "Voornaam moet minimaal 2 karakters lang zijn." }),
+  achternaam: z.string().min(2, { message: "Achternaam moet minimaal 2 karakters lang zijn." }),
   email: z.string().email({ message: "Voer een geldig e-mailadres in." }),
   klas: z.string().min(1, { message: "Klas is verplicht." }),
 });
 
-type StudentFormValues = z.infer<typeof studentSchema>;
+type StudentFormValues = Omit<Student, 'id' | 'naam'>;
 
 interface StudentFormProps {
   onSubmit: (data: Omit<Student, 'id'>) => void;
@@ -35,7 +36,8 @@ export function StudentForm({ onSubmit, onCancel, defaultValues }: StudentFormPr
   const form = useForm<StudentFormValues>({
     resolver: zodResolver(studentSchema),
     defaultValues: {
-      naam: '',
+      voornaam: '',
+      achternaam: '',
       email: '',
       klas: '',
       ...defaultValues
@@ -49,15 +51,28 @@ export function StudentForm({ onSubmit, onCancel, defaultValues }: StudentFormPr
   
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
         <FormField
           control={form.control}
-          name="naam"
+          name="voornaam"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Volledige Naam</FormLabel>
+              <FormLabel>Voornaam</FormLabel>
               <FormControl>
-                <Input placeholder="John Doe" {...field} />
+                <Input placeholder="John" {...field} />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="achternaam"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Achternaam</FormLabel>
+              <FormControl>
+                <Input placeholder="Doe" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -89,7 +104,7 @@ export function StudentForm({ onSubmit, onCancel, defaultValues }: StudentFormPr
             </FormItem>
           )}
         />
-        <div className="flex justify-end gap-2">
+        <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="ghost" onClick={onCancel}>
                 Annuleren
             </Button>
