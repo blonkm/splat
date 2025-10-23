@@ -25,11 +25,11 @@ import {
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
 import type { Werkproces } from '@/lib/types';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 
 export default function WerkprocessenPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   // We use a state key to force a re-render when data changes.
   const [_, setForceRender] = useState(0);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -58,6 +58,9 @@ export default function WerkprocessenPage() {
     // Force a re-render to show the updated data
     setForceRender(c => c + 1);
   }
+  
+  const isExamenfunctionaris = user && !user.isAnonymous;
+
 
   return (
     <>
@@ -66,7 +69,7 @@ export default function WerkprocessenPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline">
           Werkprocessen Beheer
         </h1>
-        {user?.rol === 'examenfunctionaris' && (
+        {isExamenfunctionaris && (
             <div className="ml-auto">
                 <Button>
                     <PlusCircle className="mr-2 h-4 w-4" /> Nieuwe Kerntaak
@@ -108,7 +111,7 @@ export default function WerkprocessenPage() {
                                     {toegewezenBeoordelaars.length > 0 ? `Toegewezen aan: ${toegewezenBeoordelaars.map(b => b.naam).join(', ')}` : 'Nog geen beoordelaars toegewezen'}
                                 </p>
                                 </div>
-                                {user?.rol === 'examenfunctionaris' ? (
+                                {isExamenfunctionaris ? (
                                     <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <Button variant="ghost" className="h-8 w-8 p-0">
@@ -128,7 +131,7 @@ export default function WerkprocessenPage() {
                             </div>
                         )
                     })}
-                    {user?.rol === 'examenfunctionaris' && (
+                    {isExamenfunctionaris && (
                       <Button variant="outline" className="w-full mt-4">
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Nieuw Werkproces Toevoegen

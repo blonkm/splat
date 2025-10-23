@@ -29,10 +29,11 @@ import {
 } from 'recharts';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
 import type { Kerntaak, Beoordeling, Werkproces } from '@/lib/types';
-import { Users, ClipboardCheck, GraduationCap, FileWarning, CheckCircle, Edit } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
+import { Users, ClipboardCheck, GraduationCap, FileWarning, CheckCircle, Edit, LogIn } from 'lucide-react';
+import { useUser } from '@/firebase';
 import { useMemo } from 'react';
 import Image from 'next/image';
+import { Button } from '@/components/ui/button';
 
 const getGradeColor = (grade: number) => {
   if (grade < 5.5) return 'destructive';
@@ -60,24 +61,26 @@ const chartData = mockKerntaken.map((kerntaak: Kerntaak) => ({
 }));
 
 function LoggedInDashboard() {
-  const { user } = useAuth();
+  const { user } = useUser();
   
   const filteredBeoordelingen = useMemo(() => {
     if (!user) return [];
-    if (user.rol === 'examenfunctionaris') {
+    // TODO: This should be adapted for real roles. For now, we simulate examenfunctionaris if user is not anonymous
+    if (!user.isAnonymous) {
       return mockBeoordelingen;
     }
-    return mockBeoordelingen.filter(b => b.beoordelaarIds.includes(user.id));
+    // This logic needs a way to map anonymous user to a 'beoordelaar'
+    return mockBeoordelingen.filter(b => b.beoordelaarIds.includes(user.uid));
   }, [user]);
 
   const { conceptCount, definitiefCount, ingevoerdCount } = useMemo(() => {
-    const allAssessments = user?.rol === 'examenfunctionaris' ? mockBeoordelingen : filteredBeoordelingen;
+    const allAssessments = mockBeoordelingen;
     return {
       conceptCount: allAssessments.filter(b => b.status === 'concept').length,
       definitiefCount: allAssessments.filter(b => b.status === 'definitief').length,
       ingevoerdCount: allAssessments.filter(b => b.status === 'ingevoerd').length,
     }
-  }, [user, filteredBeoordelingen]);
+  }, []);
 
 
   const averageGrade = (
@@ -261,7 +264,7 @@ function LoggedOutDashboard() {
             data-ai-hint="logo"
             className="h-32 w-32" />
           <h2 className="mt-4 text-xl font-semibold">Welkom bij SPLAT</h2>
-          <p className="mt-2">Selecteer een gebruiker rechtsboven om in te loggen en te beginnen.</p>
+          <p className="mt-2">Log in om te beginnen.</p>
       </CardContent>
     </Card>
   )
@@ -269,7 +272,7 @@ function LoggedOutDashboard() {
 
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user } = useUser();
   
   return user ? <LoggedInDashboard /> : <LoggedOutDashboard />;
 }

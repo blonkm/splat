@@ -26,9 +26,9 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
-import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore } from '@/lib/types';
+import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore, Beoordelaar } from '@/lib/types';
 import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -45,13 +45,23 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 type Scores = { [criteriumId: string]: CriteriumScore };
 type Mode = 'eigen' | 'samen';
 
+// This is a temporary lookup to map a firebase user to a mock 'Beoordelaar'
+// In a real app, this would come from a 'users' collection in Firestore
+const getBeoordelaarFromUser = (user: import('firebase/auth').User | null): Beoordelaar | undefined => {
+  if (!user) return undefined;
+  // This is a super naive mapping, just for the prototype
+  return mockBeoordelaars.find(b => b.email.startsWith(user.isAnonymous ? 'dviolenus' : 'mvanderblonk'));
+}
+
 export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user } = useUser();
   const { toast } = useToast();
 
+  const currentBeoordelaar = getBeoordelaarFromUser(user);
+  
   const selectedStudentId = studentIdParam;
   const selectedWerkprocesId = werkprocesIdParam;
   const selectedExamenType = examenTypeParam;
@@ -84,12 +94,12 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
   
   const existingBeoordeling = useMemo(() => {
-    if (!user) return undefined;
+    if (!currentBeoordelaar) return undefined;
     if (mode === 'eigen') {
-        return individueleBeoordelingen.find(b => b.beoordelaarIds.includes(user.id));
+        return individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id));
     }
     return gezamenlijkeBeoordeling;
-  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, user]);
+  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, currentBeoordelaar]);
   
   useEffect(() => {
     if (existingBeoordeling) {
@@ -193,13 +203,13 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       return selectedWerkproces.criteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
   }, [scores, selectedWerkproces]);
   
-  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && user && afnameDatum;
+  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
-    if (!canSubmit || !user) return;
+    if (!canSubmit || !currentBeoordelaar) return;
     
-    const beoordelaars = mode === 'eigen' ? [user.id] : individueleBeoordelingen.map(b => b.beoordelaarIds[0]);
+    const beoordelaars = mode === 'eigen' ? [currentBeoordelaar.id] : individueleBeoordelingen.map(b => b.beoordelaarIds[0]);
 
     const newBeoordeling: Beoordeling = {
         id: existingBeoordeling?.id || `B-${Date.now()}`,
@@ -234,7 +244,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   };
   
   const handleMarkAsEntered = () => {
-    if (!gezamenlijkeBeoordeling || user?.rol !== 'examenfunctionaris') return;
+    if (!gezamenlijkeBeoordeling || currentBeoordelaar?.rol !== 'examenfunctionaris') return;
     
     const updatedBeoordeling: Beoordeling = {
       ...gezamenlijkeBeoordeling,
@@ -623,7 +633,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                   {mode === 'eigen' ? 'Concept Opslaan' : 'Definitief Opslaan'}
                 </Button>
                 
-                {user.rol === 'examenfunctionaris' && gezamenlijkeBeoordeling?.status === 'definitief' && (
+                {currentBeoordelaar?.rol === 'examenfunctionaris' && gezamenlijkeBeoordeling?.status === 'definitief' && (
                     <Button className="w-full" onClick={handleMarkAsEntered}>
                         <CheckCircle className="mr-2 h-4 w-4" />
                         Markeer als Ingevoerd
@@ -660,5 +670,3 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
-
-      

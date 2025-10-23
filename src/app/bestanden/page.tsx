@@ -4,18 +4,20 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Download, FileText, FileWarning, EyeOff } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { mockFormulieren } from '@/lib/data';
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
 
 
 export default function BestandenPage() {
-    const { user } = useAuth();
+    const { user } = useUser();
     
     const beschikbareFormulieren = useMemo(() => {
         if (!user) return [];
-        if (user.rol === 'examenfunctionaris') {
+        // In a real app, role would be a custom claim on the user object.
+        // For this prototype, we'll assume non-anonymous users are 'examenfunctionaris'
+        if (!user.isAnonymous) {
             return mockFormulieren;
         }
         return mockFormulieren.filter(f => !f.restricted);

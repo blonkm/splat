@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -129,7 +129,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
 }
 
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
-  const { user } = useAuth();
+  const { user } = useUser();
   
   const student = mockStudenten.find((s) => s.id === params.id);
 
@@ -149,14 +149,15 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
 
   const studentBeoordelingen = useMemo(() => {
     if (!user) return [];
-     if (user.rol === 'examenfunctionaris') {
+     // In a real app, role would be a custom claim. For now, non-anonymous is 'examenfunctionaris'.
+     if (!user.isAnonymous) {
       return mockBeoordelingen.filter(b => b.studentId === student.id);
     }
-    // For docent, show own assessments + final/entered assessments from others
+    // This part is tricky with anonymous auth and needs a proper user profile mapping
     return mockBeoordelingen.filter(
       (b) =>
         b.studentId === student.id &&
-        (b.beoordelaarIds.includes(user.id) || b.type === 'gezamenlijk')
+        (b.beoordelaarIds.includes(user.uid) || b.type === 'gezamenlijk')
     );
   }, [user, student.id]);
 

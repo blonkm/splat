@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { UserCircle, LogOut, MessageSquare } from 'lucide-react';
+import { UserCircle, LogOut, MessageSquare, LogIn } from 'lucide-react';
 import {
   SidebarProvider,
   SidebarInset,
@@ -16,12 +16,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuPortal,
-  DropdownMenuSubContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
 } from '@/components/ui/dropdown-menu';
 import {
   Dialog,
@@ -31,40 +25,46 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { AppSidebar } from '@/components/app-sidebar';
-import { useAuth, AuthProvider } from '@/hooks/use-auth';
-import { mockBeoordelaars, mockFeedbackItems } from '@/lib/data';
+import { useUser, useAuth } from '@/firebase';
+import { mockFeedbackItems } from '@/lib/data';
 import { useState } from 'react';
 import FeedbackForm from '@/app/feedback/feedback-form';
 import { FeedbackItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { signInAnonymously, signOut } from 'firebase/auth';
 
 
 function UserMenu() {
-  const { user, setUser } = useAuth();
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+
+  const handleLogin = async () => {
+    try {
+      await signInAnonymously(auth);
+    } catch (error) {
+      console.error("Anonymous sign-in failed", error);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await signOut(auth);
+    } catch (error) {
+      console.error("Sign-out failed", error);
+    }
+  };
+
+
+  if (isUserLoading) {
+    return <div className="h-8 w-24 rounded-full bg-gray-200 animate-pulse" />;
+  }
 
   if (!user) {
     return (
-       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="icon"
-            className="overflow-hidden rounded-full"
-          >
-            <UserCircle className="h-6 w-6" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-           <DropdownMenuLabel>Selecteer Gebruiker</DropdownMenuLabel>
-           <DropdownMenuRadioGroup value={user?.id} onValueChange={(id) => setUser(mockBeoordelaars.find(b => b.id === id) || null)}>
-            {mockBeoordelaars.map((beoordelaar) => (
-              <DropdownMenuRadioItem key={beoordelaar.id} value={beoordelaar.id}>
-                {beoordelaar.naam}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <Button onClick={handleLogin}>
+            <LogIn className="mr-2 h-4 w-4" />
+            Inloggen
+        </Button>
     )
   }
 
@@ -75,37 +75,23 @@ function UserMenu() {
           variant="ghost"
           className="flex items-center gap-2 rounded-full px-3 py-1 h-auto"
         >
-          <span className="text-sm font-medium">{user.naam}</span>
+          <span className="text-sm font-medium">{user.isAnonymous ? 'Anonieme Gebruiker' : (user.displayName || user.email)}</span>
           <UserCircle className="h-6 w-6" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>
           <p>Ingelogd als</p>
-          <p className="font-normal text-muted-foreground">{user.naam}</p>
+          <p className="font-normal text-muted-foreground">{user.isAnonymous ? 'Anoniem' : (user.displayName || user.email)}</p>
+          <p className="font-normal text-xs text-muted-foreground pt-1 truncate">UID: {user.uid}</p>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-         <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Wissel Gebruiker</DropdownMenuSubTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuSubContent>
-               <DropdownMenuRadioGroup value={user.id} onValueChange={(id) => setUser(mockBeoordelaars.find(b => b.id === id) || null)}>
-                {mockBeoordelaars.map((beoordelaar) => (
-                  <DropdownMenuRadioItem key={beoordelaar.id} value={beoordelaar.id}>
-                    {beoordelaar.naam}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuPortal>
-        </DropdownMenuSub>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/instellingen">Instellingen</Link>
         </DropdownMenuItem>
         <DropdownMenuItem>Support</DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={() => setUser(null)}>
+        <DropdownMenuItem onClick={handleLogout}>
           <LogOut className="mr-2 h-4 w-4" />
           Uitloggen
         </DropdownMenuItem>
@@ -116,7 +102,7 @@ function UserMenu() {
 
 
 function FloatingFeedbackButton() {
-    const { user } = useAuth();
+    const { user } = useUser();
     const { toast } = useToast();
     const [isFormOpen, setIsFormOpen] = useState(false);
 
@@ -125,7 +111,7 @@ function FloatingFeedbackButton() {
         const newItem: FeedbackItem = {
             ...newFeedback,
             id: `FB-${Date.now()}`,
-            authorId: user.id,
+            authorId: user.uid,
             createdAt: new Date().toISOString(),
             comments: [],
             votes: 1,
@@ -173,7 +159,6 @@ export function AppLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <AuthProvider>
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset>
@@ -189,6 +174,5 @@ export function AppLayout({
           <FloatingFeedbackButton />
         </SidebarInset>
       </SidebarProvider>
-    </AuthProvider>
   );
 }

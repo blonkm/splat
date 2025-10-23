@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 
 function ProfileFormSkeleton() {
@@ -45,14 +45,14 @@ function ProfileFormSkeleton() {
 }
 
 export default function InstellingenPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
 
   useEffect(() => {
     if (user) {
-      setName(user.naam);
-      setEmail(user.email);
+      setName(user.displayName || '');
+      setEmail(user.email || (user.isAnonymous ? 'anoniem@example.com' : ''));
     }
   }, [user]);
 
@@ -76,21 +76,21 @@ export default function InstellingenPage() {
               <CardHeader>
                 <CardTitle className="font-headline">Profiel</CardTitle>
                 <CardDescription>
-                  Werk hier je persoonlijke gegevens bij.
+                  Werk hier je persoonlijke gegevens bij. Functie is momenteel niet actief.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Naam</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} disabled />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
-                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled />
                 </div>
               </CardContent>
               <CardFooter>
-                <Button>Opslaan</Button>
+                <Button disabled>Opslaan</Button>
               </CardFooter>
             </Card>
           )}

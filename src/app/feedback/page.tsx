@@ -28,15 +28,13 @@ import {
   mockBeoordelaars
 } from '@/lib/data';
 import type { FeedbackItem, FeedbackStatus, FeedbackType } from '@/lib/types';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
-  DialogClose,
 } from '@/components/ui/dialog';
 import FeedbackForm from './feedback-form';
 import { formatDistanceToNow } from 'date-fns';
@@ -62,7 +60,7 @@ const typeConfig: Record<
 };
 
 export default function FeedbackPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>(mockFeedbackItems);
   const [isFormOpen, setIsFormOpen] = useState(false);
 
@@ -79,7 +77,7 @@ export default function FeedbackPage() {
     const newItem: FeedbackItem = {
       ...newFeedback,
       id: `FB-${Date.now()}`,
-      authorId: user.id,
+      authorId: user.uid,
       createdAt: new Date().toISOString(),
       comments: [],
       votes: 1,
@@ -133,7 +131,10 @@ export default function FeedbackPage() {
 
       <div className="space-y-4">
         {sortedFeedback.map((item) => {
-          const author = mockBeoordelaars.find(b => b.id === item.authorId);
+          // This is now matching against Firebase UID, which won't match mockBeoordelaars 'id'.
+          // In a real app, you'd fetch author details from a 'users' collection.
+          // For now, we'll show a generic name or UID.
+          const author = mockBeoordelaars.find(b => b.id === item.authorId); // This might fail now
           const TypeIcon = typeConfig[item.type].icon;
           const StatusIcon = statusConfig[item.status].icon;
           
@@ -162,7 +163,7 @@ export default function FeedbackPage() {
                      </div>
                   </div>
                    <CardDescription>
-                    Ingediend door {author?.naam || 'Onbekend'} - {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: nl })}
+                    Ingediend door {author?.naam || item.authorId.substring(0, 8)} - {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: nl })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
