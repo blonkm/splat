@@ -25,11 +25,12 @@ import {
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
 import type { Werkproces, Kerntaak } from '@/lib/types';
-import { useUser } from '@/firebase';
+import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 
 
 function WerkprocessenSkeleton() {
@@ -44,15 +45,19 @@ function WerkprocessenSkeleton() {
 
 export default function WerkprocessenPage() {
   const { user } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
   const [isImporting, setIsImporting] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedWerkproces, setSelectedWerkproces] = useState<Werkproces | null>(null);
 
-  // GEBRUIK LOKALE MOCK DATA
-  const kerntaken = mockKerntaken;
-  const isKerntakenLoading = false;
+  const kerntakenQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'kerntaken');
+  }, [firestore]);
+  
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
 
 
   const getWerkprocesDisplayName = (werkproces: Werkproces) => {
@@ -82,18 +87,39 @@ export default function WerkprocessenPage() {
     })
   }
 
-  const handleImport = () => {
-    // This function is kept for future reference but is currently not active.
-    if (isImporting) return;
+  const handleImport = async () => {
+    if (!firestore || isImporting) return;
     setIsImporting(true);
 
-    toast({
-        title: 'Import gestart',
-        description: `${mockKerntaken.length} kerntaken worden op de achtergrond geïmporteerd.`,
+    const batch = writeBatch(firestore);
+
+    mockKerntaken.forEach(kerntaak => {
+        const { werkprocessen, ...kerntaakData } = kerntaak;
+        const kerntaakRef = doc(firestore, 'kerntaken', kerntaak.id);
+        batch.set(kerntaakRef, kerntaakData);
+
+        werkprocessen.forEach(werkproces => {
+            const werkprocesRef = doc(kerntaakRef, 'werkprocessen', werkproces.id);
+            batch.set(werkprocesRef, werkproces);
+        });
     });
 
-    // Simulate import
-    setTimeout(() => setIsImporting(false), 2000);
+    try {
+        await batch.commit();
+        toast({
+            title: 'Import Succesvol',
+            description: `${mockKerntaken.length} kerntaken en hun werkprocessen zijn geïmporteerd.`,
+        });
+    } catch (error: any) {
+        console.error("Fout bij importeren:", error);
+        toast({
+            variant: "destructive",
+            title: "Import Mislukt",
+            description: error.message || "De kerntaken konden niet worden geïmporteerd. Controleer de console voor meer details."
+        })
+    } finally {
+        setIsImporting(false);
+    }
   }
   
   const isExamenfunctionaris = user && !user.isAnonymous;
@@ -108,7 +134,7 @@ export default function WerkprocessenPage() {
         </h1>
         <div className="ml-auto flex items-center gap-2">
             {isExamenfunctionaris && !isKerntakenLoading && (!kerntaken || kerntaken.length === 0) && (
-                <Button size="sm" className="h-8 gap-1 hidden" onClick={handleImport} disabled={isImporting}>
+                <Button size="sm" className="h-8 gap-1" onClick={handleImport} disabled={isImporting}>
                 <Upload className="h-3.5 w-3.5" />
                 <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                     {isImporting ? 'Importeren...' : 'Importeer Kerntaken'}
@@ -130,8 +156,8 @@ export default function WerkprocessenPage() {
             <CardContent className="flex items-center justify-center h-64 text-center text-muted-foreground p-6">
                 <div>
                     <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-                    <p className="mt-4">Geen kerntaken gevonden.</p>
-                    {isExamenfunctionaris && <p className="hidden">Klik op "Importeer Kerntaken" om de standaard data te laden.</p>}
+                    <p className="mt-4">Geen kerntaken gevonden in de database.</p>
+                    {isExamenfunctionaris && <p>Klik op "Importeer Kerntaken" om de standaard data te laden.</p>}
                 </div>
             </CardContent>
           </Card>
@@ -142,7 +168,7 @@ export default function WerkprocessenPage() {
           defaultValue={kerntaken.map((kt) => kt.id)}
           className="w-full space-y-4"
         >
-          {kerntaken.map((kerntaak) => (
+          {mockKerntaken.map((kerntaak) => ( // Tijdelijk mockdata gebruiken voor weergave
             <AccordionItem
               value={kerntaak.id}
               key={kerntaak.id}
@@ -227,3 +253,5 @@ export default function WerkprocessenPage() {
     </>
   );
 }
+
+    
