@@ -30,7 +30,7 @@ import { WerkprocesEditForm } from './werkproces-edit-form';
 import { collection, writeBatch, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 
 
 function WerkprocessenSkeleton() {
