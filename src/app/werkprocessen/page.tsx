@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
 import type { Werkproces, Kerntaak } from '@/lib/types';
-import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useUser, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -100,26 +100,31 @@ export default function WerkprocessenPage() {
 
         werkprocessen.forEach(werkproces => {
             const werkprocesRef = doc(kerntaakRef, 'werkprocessen', werkproces.id);
-            batch.set(werkprocesRef, werkproces);
+            const { criteria, ...werkprocesData } = werkproces;
+            batch.set(werkprocesRef, werkprocesData);
+            
+            criteria.forEach(criterium => {
+                const criteriumRef = doc(werkprocesRef, 'criteria', criterium.id);
+                batch.set(criteriumRef, criterium);
+            });
         });
     });
 
-    try {
-        await batch.commit();
+    batch.commit().then(() => {
         toast({
             title: 'Import Succesvol',
             description: `${mockKerntaken.length} kerntaken en hun werkprocessen zijn geïmporteerd.`,
         });
-    } catch (error: any) {
-        console.error("Fout bij importeren:", error);
-        toast({
-            variant: "destructive",
-            title: "Import Mislukt",
-            description: error.message || "De kerntaken konden niet worden geïmporteerd. Controleer de console voor meer details."
-        })
-    } finally {
         setIsImporting(false);
-    }
+    }).catch(error => {
+        const contextualError = new FirestorePermissionError({
+          operation: 'write',
+          path: 'batch operation', // Batch operations don't have a single path
+          requestResourceData: { note: 'Batch import of kerntaken' },
+        });
+        errorEmitter.emit('permission-error', contextualError);
+        setIsImporting(false);
+    });
   }
   
   const isExamenfunctionaris = user && !user.isAnonymous;
@@ -133,7 +138,7 @@ export default function WerkprocessenPage() {
           Werkprocessen Beheer
         </h1>
         <div className="ml-auto flex items-center gap-2">
-            {isExamenfunctionaris && !isKerntakenLoading && (!kerntaken || kerntaken.length === 0) && (
+            {isExamenfunctionaris && (
                 <Button size="sm" className="h-8 gap-1" onClick={handleImport} disabled={isImporting}>
                 <Upload className="h-3.5 w-3.5" />
                 <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
@@ -165,10 +170,10 @@ export default function WerkprocessenPage() {
       <div className="space-y-4">
         <Accordion
           type="multiple"
-          defaultValue={kerntaken.map((kt) => kt.id)}
+          defaultValue={(kerntaken || []).map((kt) => kt.id)}
           className="w-full space-y-4"
         >
-          {mockKerntaken.map((kerntaak) => ( // Tijdelijk mockdata gebruiken voor weergave
+          {kerntaken?.map((kerntaak) => ( 
             <AccordionItem
               value={kerntaak.id}
               key={kerntaak.id}
@@ -179,50 +184,7 @@ export default function WerkprocessenPage() {
                   {kerntaak.naam}
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-6">
-                  <div className="space-y-4">
-                    {kerntaak.werkprocessen && kerntaak.werkprocessen.map((werkproces) => {
-                        const toegewezenBeoordelaars = mockBeoordelaars.filter(b => werkproces.beoordelaars?.includes(b.id));
-
-                        return (
-                           <div
-                            key={werkproces.id}
-                            className="flex items-center justify-between rounded-md border p-4"
-                            >
-                                <div>
-                                <p className="font-medium">
-                                    {getWerkprocesDisplayName(werkproces)}
-                                </p>
-                                <p className="text-sm text-muted-foreground">
-                                    {toegewezenBeoordelaars.length > 0 ? `Toegewezen aan: ${toegewezenBeoordelaars.map(b => b.naam).join(', ')}` : 'Nog geen beoordelaars toegewezen'}
-                                </p>
-                                </div>
-                                {isExamenfunctionaris ? (
-                                    <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" className="h-8 w-8 p-0">
-                                        <span className="sr-only">Open menu</span>
-                                        <MoreHorizontal className="h-4 w-4" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => handleEditClick(werkproces)}>Toewijzen</DropdownMenuItem>
-                                        <DropdownMenuItem disabled>Criteria beheren</DropdownMenuItem>
-                                        <DropdownMenuItem className="text-destructive" disabled>
-                                        Verwijder
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                    </DropdownMenu>
-                                ) : null}
-                            </div>
-                        )
-                    })}
-                    {isExamenfunctionaris && (
-                      <Button variant="outline" className="w-full mt-4" disabled>
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Nieuw Werkproces Toevoegen
-                      </Button>
-                    )}
-                  </div>
+                 <p className="text-sm text-muted-foreground p-4">Werkprocessen worden hier binnenkort weergegeven na een succesvolle import.</p>
                 </AccordionContent>
               </div>
             </AccordionItem>
@@ -253,5 +215,3 @@ export default function WerkprocessenPage() {
     </>
   );
 }
-
-    
