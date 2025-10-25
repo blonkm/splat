@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -72,6 +72,34 @@ const LoginForm = () => {
     }
   };
 
+  const handlePasswordReset = async () => {
+    if (!email) {
+      toast({
+        variant: "destructive",
+        title: "E-mailadres vereist",
+        description: "Voer alstublieft uw e-mailadres in om uw wachtwoord opnieuw in te stellen.",
+      });
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      toast({
+        title: "E-mail voor wachtwoordherstel verzonden",
+        description: `Controleer uw inbox op ${email} voor verdere instructies.`,
+      });
+    } catch (resetError: any) {
+      let friendlyMessage = "Kon geen e-mail voor wachtwoordherstel verzenden. Probeer het later opnieuw.";
+      if (resetError.code === 'auth/user-not-found') {
+        friendlyMessage = "Geen account gevonden voor dit e-mailadres."
+      }
+      setError(friendlyMessage);
+    } finally {
+        setIsLoading(false);
+    }
+  }
+
   return (
     <Card className="w-full max-w-sm">
       <form onSubmit={handleLogin}>
@@ -101,7 +129,17 @@ const LoginForm = () => {
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor="password">Wachtwoord</Label>
+             <div className="flex items-center">
+                <Label htmlFor="password">Wachtwoord</Label>
+                <button
+                    type="button"
+                    onClick={handlePasswordReset}
+                    className="ml-auto inline-block text-sm underline"
+                    disabled={isLoading}
+                >
+                    Wachtwoord vergeten?
+                </button>
+             </div>
             <Input
               id="password"
               type="password"
@@ -115,7 +153,7 @@ const LoginForm = () => {
         </CardContent>
         <CardFooter>
           <Button className="w-full" type="submit" disabled={isLoading}>
-            {isLoading ? 'Bezig met inloggen...' : 'Inloggen of Registreren'}
+            {isLoading ? 'Bezig...' : 'Inloggen of Registreren'}
           </Button>
         </CardFooter>
       </form>
