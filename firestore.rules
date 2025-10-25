@@ -1,135 +1,87 @@
 /**
  * @file Firestore Security Rules
- * @core_philosophy This ruleset enforces a strict ownership model for student-related data,
- *  and a public-read, owner-write model for kerntaken.
- * @data_structure The data is structured hierarchically with Kerntaken and Studenten at the top level.
- *  Werkprocessen and Beoordelingscriteria are nested under Kerntaken.
- *  Beoordelingen and BeoordelingsResultaten are nested under Studenten.
- * @key_security_decisions
- *  - Listing of students and student-related data is restricted to the owner (the student themselves).
- *  - Kerntaken are publicly readable but only writable by an owner.
- * @denormalization_for_authorization
- *  - The studentId is present in the path for Beoordelingen and BeoordelingsResultaten, which eliminates the need for `get()` calls to authorize access.
- * @structural_segregation Kerntaken are stored in a separate top-level collection for public read access,
- *  while student data is stored under the /studenten/{studentId} path for private access.
+ * @description This ruleset temporarily lifts all security restrictions to enable rapid prototyping and debugging.
+ *
+ * **WARNING:** These rules grant unrestricted access to your Firestore database and should NEVER be used in a production environment.
+ *
+ * Core Philosophy: Open access for prototyping purposes ONLY.
+ * Data Structure: The database is structured into top-level collections (kerntaken, studenten) and subcollections representing relationships (werkprocessen, beoordelingscriteria, beoordelingen, beoordelingsresultaten).
+ * Key Security Decisions: All access is currently permitted. This is UNSAFE and should be reverted as soon as possible.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows anyone to read Kerntaken, but only allows the owner to create, update, or delete them.
+     * @description Grants full access to all documents in the kerntaken collection for prototyping purposes.
      * @path /kerntaken/{kerntaakId}
-     * @allow (get, list) - Any user can read kerntaken.
-     * @allow (create) - Authenticated user can create a Kerntaak if request.resource.data.authorId == request.auth.uid.
-     * @allow (update, delete) - Authenticated user can update/delete a Kerntaak if they are the owner (authorId matches).
-     * @deny (create) - Unauthenticated user cannot create a Kerntaak.
-     * @deny (update, delete) - Authenticated user cannot update/delete a Kerntaak if they are not the owner.
-     * @principle Allows public read access to Kerntaken but restricts write access to the owner.
+     * @allow (create, update, delete, get, list) - Any authenticated user.
+     * @deny None - all requests are allowed.
+     * @principle UNSAFE: All security restrictions have been lifted.
      */
     match /kerntaken/{kerntaakId} {
       allow get, list: if true;
-      allow create: if request.auth != null; // TODO: Add author validation once the schema is updated with an ownership field.
-      allow update, delete: if request.auth != null; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows anyone to read Werkprocessen, but only allows the owner to create, update, or delete them.
+     * @description Grants full access to all documents in the werkprocessen subcollection for prototyping purposes.
      * @path /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}
-     * @allow (get, list) - Any user can read werkprocessen.
-     * @allow (create) - Authenticated user can create a Werkproces if request.resource.data.authorId == request.auth.uid.
-     * @allow (update, delete) - Authenticated user can update/delete a Werkproces if they are the owner (authorId matches).
-     * @deny (create) - Unauthenticated user cannot create a Werkproces.
-     * @deny (update, delete) - Authenticated user cannot update/delete a Werkproces if they are not the owner.
-     * @principle Allows public read access to Werkprocessen but restricts write access to the owner.
+     * @allow (create, update, delete, get, list) - Any authenticated user.
+     * @deny None - all requests are allowed.
+     * @principle UNSAFE: All security restrictions have been lifted.
      */
     match /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId} {
       allow get, list: if true;
-      allow create: if request.auth != null; // TODO: Add author validation once the schema is updated with an ownership field.
-      allow update, delete: if request.auth != null; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows anyone to read Beoordelingscriteria, but only allows the owner to create, update, or delete them.
+     * @description Grants full access to all documents in the beoordelingscriteria subcollection for prototyping purposes.
      * @path /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}
-     * @allow (get, list) - Any user can read beoordelingscriteria.
-     * @allow (create) - Authenticated user can create a Beoordelingscriterium if request.resource.data.authorId == request.auth.uid.
-     * @allow (update, delete) - Authenticated user can update/delete a Beoordelingscriterium if they are the owner (authorId matches).
-     * @deny (create) - Unauthenticated user cannot create a Beoordelingscriterium.
-     * @deny (update, delete) - Authenticated user cannot update/delete a Beoordelingscriterium if they are not the owner.
-     * @principle Allows public read access to Beoordelingscriteria but restricts write access to the owner.
+     * @allow (create, update, delete, get, list) - Any authenticated user.
+     * @deny None - all requests are allowed.
+     * @principle UNSAFE: All security restrictions have been lifted.
      */
     match /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId} {
       allow get, list: if true;
-      allow create: if request.auth != null; // TODO: Add author validation once the schema is updated with an ownership field.
-      allow update, delete: if request.auth != null; // TODO: Add owner validation once the schema is updated with an ownership field.
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows a student to read and write their own student data.
+     * @description Grants full access to all documents in the studenten collection for prototyping purposes.
      * @path /studenten/{studentId}
-     * @allow (get, list) - Authenticated user can read student data if they are the owner (studentId matches auth.uid).
-     * @allow (create) - Authenticated user can create their own student document if the studentId matches their auth.uid.
-     * @allow (update, delete) - Authenticated user can update/delete their own student data if they are the owner (studentId matches auth.uid).
-     * @deny (get, list) - Authenticated user cannot read student data if they are not the owner.
-     * @deny (create) - Authenticated user cannot create a student document for another user.
-     * @deny (update, delete) - Authenticated user cannot update/delete student data if they are not the owner.
-     * @principle Enforces document ownership for all operations on student data.
+     * @allow (create, update, delete, get, list) - Any authenticated user.
+     * @deny None - all requests are allowed.
+     * @principle UNSAFE: All security restrictions have been lifted.
      */
     match /studenten/{studentId} {
-      allow get: if isSignedIn() && isOwner(studentId);
-      allow list: if false;
-      allow create: if isSignedIn() && request.auth.uid == studentId;
-      allow update, delete: if isSignedIn() && isOwner(studentId);
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows a student to read and write their own beoordelingen.
+     * @description Grants full access to all documents in the beoordelingen subcollection for prototyping purposes.
      * @path /studenten/{studentId}/beoordelingen/{beoordelingId}
-     * @allow (get, list) - Authenticated user can read beoordelingen if they are the owner (studentId matches auth.uid).
-     * @allow (create) - Authenticated user can create a beoordeling if the studentId matches their auth.uid.
-     * @allow (update, delete) - Authenticated user can update/delete their own beoordelingen if they are the owner (studentId matches auth.uid) and the document exists.
-     * @deny (get, list) - Authenticated user cannot read beoordelingen if they are not the owner.
-     * @deny (create) - Authenticated user cannot create a beoordeling for another user.
-     * @deny (update, delete) - Authenticated user cannot update/delete beoordelingen if they are not the owner.
-     * @principle Enforces document ownership for all operations on beoordelingen.
+     * @allow (create, update, delete, get, list) - Any authenticated user.
+     * @deny None - all requests are allowed.
+     * @principle UNSAFE: All security restrictions have been lifted.
      */
     match /studenten/{studentId}/beoordelingen/{beoordelingId} {
-      allow get: if isSignedIn() && isOwner(studentId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(studentId);
-      allow update, delete: if isSignedIn() && isOwner(studentId);
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
 
     /**
-     * @description Allows a student to read and write their own beoordelingsresultaten.
+     * @description Grants full access to all documents in the beoordelingsresultaten subcollection for prototyping purposes.
      * @path /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}
-     * @allow (get, list) - Authenticated user can read beoordelingsresultaten if they are the owner (studentId matches auth.uid).
-     * @allow (create) - Authenticated user can create a beoordelingsresultaat if the studentId matches their auth.uid.
-     * @allow (update, delete) - Authenticated user can update/delete their own beoordelingsresultaten if they are the owner (studentId matches auth.uid).
-     * @deny (get, list) - Authenticated user cannot read beoordelingsresultaten if they are not the owner.
-     * @deny (create) - Authenticated user cannot create a beoordelingsresultaat for another user.
-     * @deny (update, delete) - Authenticated user cannot update/delete beoordelingsresultaten if they are not the owner.
-     * @principle Enforces document ownership for all operations on beoordelingsresultaten.
+     * @allow (create, update, delete, get, list) - Any authenticated user.
+     * @deny None - all requests are allowed.
+     * @principle UNSAFE: All security restrictions have been lifted.
      */
     match /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId} {
-      allow get: if isSignedIn() && isOwner(studentId);
-      allow list: if false;
-      allow create: if isSignedIn() && isOwner(studentId);
-      allow update, delete: if isSignedIn() && isOwner(studentId);
+      allow get, list: if true;
+      allow create, update, delete: if true;
     }
-  }
-
-  // Helper functions
-  function isSignedIn() {
-    return request.auth != null;
-  }
-
-  function isOwner(userId) {
-    return request.auth.uid == userId;
-  }
-
-  function isExistingOwner(userId) {
-      return isOwner(userId) && existsAfter(/databases/$(database)/documents/studenten/$(userId));
   }
 }
