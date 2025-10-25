@@ -231,7 +231,7 @@ export default function StudentenPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
            {studenten && !isLoading && (
-            <Button size="sm" className="h-8 gap-1" onClick={handleImportStudents} disabled={isImporting}>
+            <Button size="sm" className="h-8 gap-1 hidden" onClick={handleImportStudents} disabled={isImporting}>
               <Upload className="h-3.5 w-3.5" />
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                 {isImporting ? 'Importeren...' : 'Importeer Mock Studenten'}
@@ -322,5 +322,7 @@ export default function StudentenPage() {
     </>
   );
 }
+
+    
 
     
