@@ -25,13 +25,11 @@ import {
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
 import type { Werkproces, Kerntaak } from '@/lib/types';
-import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
+import { useUser } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
-import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
 function WerkprocessenSkeleton() {
@@ -46,19 +44,16 @@ function WerkprocessenSkeleton() {
 
 export default function WerkprocessenPage() {
   const { user } = useUser();
-  const firestore = useFirestore();
   const { toast } = useToast();
 
   const [isImporting, setIsImporting] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedWerkproces, setSelectedWerkproces] = useState<Werkproces | null>(null);
 
-  const kerntakenQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'kerntaken');
-  }, [firestore]);
+  // GEBRUIK LOKALE MOCK DATA
+  const kerntaken = mockKerntaken;
+  const isKerntakenLoading = false;
 
-  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Kerntaak>(kerntakenQuery);
 
   const getWerkprocesDisplayName = (werkproces: Werkproces) => {
     return `${werkproces.id} ${werkproces.naam}`;
@@ -70,41 +65,35 @@ export default function WerkprocessenPage() {
   };
   
   const handleSaveChanges = (updatedWerkproces: Werkproces) => {
-    // This will now require a Firestore update. We'll handle this in the next step.
-    // For now, this might not visually update correctly until we write back to FS.
-    console.log("Saving to Firestore needed:", updatedWerkproces);
-
+    // This will now require updating the mock data locally.
+    // This is a temporary solution for the prototype.
+    const kerntaakIndex = mockKerntaken.findIndex(kt => kt.werkprocessen.some(wp => wp.id === updatedWerkproces.id));
+    if (kerntaakIndex > -1) {
+        const werkprocesIndex = mockKerntaken[kerntaakIndex].werkprocessen.findIndex(wp => wp.id === updatedWerkproces.id);
+        if (werkprocesIndex > -1) {
+            mockKerntaken[kerntaakIndex].werkprocessen[werkprocesIndex] = updatedWerkproces;
+        }
+    }
+    
     setIsEditDialogOpen(false);
     toast({
-        title: "Wijziging wordt verwerkt",
-        description: "De wijziging zal zichtbaar worden na het herladen van de data."
+        title: "Wijziging Opgeslagen (Prototype)",
+        description: "De wijziging is lokaal opgeslagen en is zichtbaar na een refresh."
     })
   }
 
   const handleImport = () => {
-    if (!firestore || isImporting) return;
+    // This function is kept for future reference but is currently not active.
+    if (isImporting) return;
     setIsImporting(true);
-
-    mockKerntaken.forEach(kerntaak => {
-        const kerntaakRef = doc(firestore, 'kerntaken', kerntaak.id);
-        const { werkprocessen, ...kerntaakData } = kerntaak;
-        
-        // Set the main kerntaak document
-        setDocumentNonBlocking(kerntaakRef, kerntaakData, { merge: true });
-
-        // Set each werkproces as a document in the subcollection
-        werkprocessen.forEach(werkproces => {
-            const werkprocesRef = doc(firestore, `kerntaken/${kerntaak.id}/werkprocessen`, werkproces.id);
-            setDocumentNonBlocking(werkprocesRef, werkproces, { merge: true });
-        });
-    });
 
     toast({
         title: 'Import gestart',
         description: `${mockKerntaken.length} kerntaken worden op de achtergrond geïmporteerd.`,
     });
 
-    setIsImporting(false);
+    // Simulate import
+    setTimeout(() => setIsImporting(false), 2000);
   }
   
   const isExamenfunctionaris = user && !user.isAnonymous;
@@ -119,7 +108,7 @@ export default function WerkprocessenPage() {
         </h1>
         <div className="ml-auto flex items-center gap-2">
             {isExamenfunctionaris && !isKerntakenLoading && (!kerntaken || kerntaken.length === 0) && (
-                <Button size="sm" className="h-8 gap-1" onClick={handleImport} disabled={isImporting}>
+                <Button size="sm" className="h-8 gap-1 hidden" onClick={handleImport} disabled={isImporting}>
                 <Upload className="h-3.5 w-3.5" />
                 <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
                     {isImporting ? 'Importeren...' : 'Importeer Kerntaken'}
@@ -141,8 +130,8 @@ export default function WerkprocessenPage() {
             <CardContent className="flex items-center justify-center h-64 text-center text-muted-foreground p-6">
                 <div>
                     <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-                    <p className="mt-4">Geen kerntaken gevonden in de database.</p>
-                    {isExamenfunctionaris && <p>Klik op "Importeer Kerntaken" om de standaard data te laden.</p>}
+                    <p className="mt-4">Geen kerntaken gevonden.</p>
+                    {isExamenfunctionaris && <p className="hidden">Klik op "Importeer Kerntaken" om de standaard data te laden.</p>}
                 </div>
             </CardContent>
           </Card>
