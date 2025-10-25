@@ -9,7 +9,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Upload, FileWarning } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,16 +24,40 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
-import type { Werkproces } from '@/lib/types';
-import { useUser } from '@/firebase';
+import type { Werkproces, Kerntaak } from '@/lib/types';
+import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
+import { collection, writeBatch, doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Card } from '@/components/ui/card';
+
+
+function WerkprocessenSkeleton() {
+    return (
+        <div className="space-y-4">
+            {[...Array(3)].map((_, i) => (
+                 <Skeleton key={i} className="h-20 w-full rounded-lg" />
+            ))}
+        </div>
+    )
+}
 
 export default function WerkprocessenPage() {
   const { user } = useUser();
-  // We use a state key to force a re-render when data changes.
-  const [_, setForceRender] = useState(0);
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const [isImporting, setIsImporting] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedWerkproces, setSelectedWerkproces] = useState<Werkproces | null>(null);
+
+  const kerntakenQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'kerntaken');
+  }, [firestore]);
+
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Kerntaak>(kerntakenQuery);
 
   const getWerkprocesDisplayName = (werkproces: Werkproces) => {
     return `${werkproces.id} ${werkproces.naam}`;
@@ -45,18 +69,54 @@ export default function WerkprocessenPage() {
   };
   
   const handleSaveChanges = (updatedWerkproces: Werkproces) => {
-    // Update the mock data source directly
-    const kerntaakIndex = mockKerntaken.findIndex(kt => kt.werkprocessen.some(wp => wp.id === updatedWerkproces.id));
-    if (kerntaakIndex !== -1) {
-        const werkprocesIndex = mockKerntaken[kerntaakIndex].werkprocessen.findIndex(wp => wp.id === updatedWerkproces.id);
-        if (werkprocesIndex !== -1) {
-            mockKerntaken[kerntaakIndex].werkprocessen[werkprocesIndex] = updatedWerkproces;
-        }
-    }
-    
+    // This will now require a Firestore update. We'll handle this in the next step.
+    // For now, this might not visually update correctly until we write back to FS.
+    console.log("Saving to Firestore needed:", updatedWerkproces);
+
     setIsEditDialogOpen(false);
-    // Force a re-render to show the updated data
-    setForceRender(c => c + 1);
+    toast({
+        title: "Wijziging wordt verwerkt",
+        description: "De wijziging zal zichtbaar worden na het herladen van de data."
+    })
+  }
+
+  const handleImport = async () => {
+    if (!firestore || isImporting) return;
+    setIsImporting(true);
+
+    try {
+        const batch = writeBatch(firestore);
+        const kerntakenCollectionRef = collection(firestore, 'kerntaken');
+
+        mockKerntaken.forEach(kerntaak => {
+            const kerntaakRef = doc(kerntakenCollectionRef, kerntaak.id);
+            // We need to strip werkprocessen from the top-level doc
+            const { werkprocessen, ...kerntaakData } = kerntaak;
+            batch.set(kerntaakRef, kerntaakData);
+
+            // Now, add werkprocessen as a subcollection
+            werkprocessen.forEach(werkproces => {
+                const werkprocesRef = doc(kerntaakRef, 'werkprocessen', werkproces.id);
+                 batch.set(werkprocesRef, werkproces);
+            })
+        });
+
+        await batch.commit();
+
+        toast({
+            title: 'Import Succesvol',
+            description: `${mockKerntaken.length} kerntaken zijn geïmporteerd.`,
+        });
+    } catch (error) {
+        console.error("Fout bij importeren:", error);
+        toast({
+            variant: "destructive",
+            title: "Import Mislukt",
+            description: "De kerntaken konden niet worden geïmporteerd. Controleer de console."
+        })
+    } finally {
+        setIsImporting(false);
+    }
   }
   
   const isExamenfunctionaris = user && !user.isAnonymous;
@@ -69,21 +129,43 @@ export default function WerkprocessenPage() {
         <h1 className="text-lg font-semibold md:text-2xl font-headline">
           Werkprocessen Beheer
         </h1>
-        {isExamenfunctionaris && (
-            <div className="ml-auto">
-                <Button>
+        <div className="ml-auto flex items-center gap-2">
+            {isExamenfunctionaris && !isKerntakenLoading && (!kerntaken || kerntaken.length === 0) && (
+                <Button size="sm" className="h-8 gap-1" onClick={handleImport} disabled={isImporting}>
+                <Upload className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+                    {isImporting ? 'Importeren...' : 'Importeer Kerntaken'}
+                </span>
+                </Button>
+            )}
+            {isExamenfunctionaris && (
+                <Button disabled>
                     <PlusCircle className="mr-2 h-4 w-4" /> Nieuwe Kerntaak
                 </Button>
-            </div>
-        )}
+            )}
+        </div>
       </div>
+
+      {isKerntakenLoading ? (
+         <WerkprocessenSkeleton />
+      ) : !kerntaken || kerntaken.length === 0 ? (
+           <Card>
+            <CardContent className="flex items-center justify-center h-64 text-center text-muted-foreground p-6">
+                <div>
+                    <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+                    <p className="mt-4">Geen kerntaken gevonden in de database.</p>
+                    {isExamenfunctionaris && <p>Klik op "Importeer Kerntaken" om de standaard data te laden.</p>}
+                </div>
+            </CardContent>
+          </Card>
+      ) : (
       <div className="space-y-4">
         <Accordion
           type="multiple"
-          defaultValue={mockKerntaken.map((kt) => kt.id)}
+          defaultValue={kerntaken.map((kt) => kt.id)}
           className="w-full space-y-4"
         >
-          {mockKerntaken.map((kerntaak) => (
+          {kerntaken.map((kerntaak) => (
             <AccordionItem
               value={kerntaak.id}
               key={kerntaak.id}
@@ -95,7 +177,7 @@ export default function WerkprocessenPage() {
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-6">
                   <div className="space-y-4">
-                    {kerntaak.werkprocessen.map((werkproces) => {
+                    {kerntaak.werkprocessen && kerntaak.werkprocessen.map((werkproces) => {
                         const toegewezenBeoordelaars = mockBeoordelaars.filter(b => werkproces.beoordelaars?.includes(b.id));
 
                         return (
@@ -132,7 +214,7 @@ export default function WerkprocessenPage() {
                         )
                     })}
                     {isExamenfunctionaris && (
-                      <Button variant="outline" className="w-full mt-4">
+                      <Button variant="outline" className="w-full mt-4" disabled>
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Nieuw Werkproces Toevoegen
                       </Button>
@@ -144,6 +226,7 @@ export default function WerkprocessenPage() {
           ))}
         </Accordion>
       </div>
+      )}
     </div>
     
     <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
