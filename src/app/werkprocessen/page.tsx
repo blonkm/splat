@@ -27,10 +27,11 @@ import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
 import type { Werkproces, Kerntaak } from '@/lib/types';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
-import { collection, writeBatch, doc } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
 function WerkprocessenSkeleton() {
@@ -80,43 +81,30 @@ export default function WerkprocessenPage() {
     })
   }
 
-  const handleImport = async () => {
+  const handleImport = () => {
     if (!firestore || isImporting) return;
     setIsImporting(true);
 
-    try {
-        const batch = writeBatch(firestore);
-        const kerntakenCollectionRef = collection(firestore, 'kerntaken');
+    mockKerntaken.forEach(kerntaak => {
+        const kerntaakRef = doc(firestore, 'kerntaken', kerntaak.id);
+        const { werkprocessen, ...kerntaakData } = kerntaak;
+        
+        // Set the main kerntaak document
+        setDocumentNonBlocking(kerntaakRef, kerntaakData, { merge: true });
 
-        mockKerntaken.forEach(kerntaak => {
-            const kerntaakRef = doc(kerntakenCollectionRef, kerntaak.id);
-            // We need to strip werkprocessen from the top-level doc
-            const { werkprocessen, ...kerntaakData } = kerntaak;
-            batch.set(kerntaakRef, kerntaakData);
-
-            // Now, add werkprocessen as a subcollection
-            werkprocessen.forEach(werkproces => {
-                const werkprocesRef = doc(kerntaakRef, 'werkprocessen', werkproces.id);
-                 batch.set(werkprocesRef, werkproces);
-            })
+        // Set each werkproces as a document in the subcollection
+        werkprocessen.forEach(werkproces => {
+            const werkprocesRef = doc(firestore, `kerntaken/${kerntaak.id}/werkprocessen`, werkproces.id);
+            setDocumentNonBlocking(werkprocesRef, werkproces, { merge: true });
         });
+    });
 
-        await batch.commit();
+    toast({
+        title: 'Import gestart',
+        description: `${mockKerntaken.length} kerntaken worden op de achtergrond geïmporteerd.`,
+    });
 
-        toast({
-            title: 'Import Succesvol',
-            description: `${mockKerntaken.length} kerntaken zijn geïmporteerd.`,
-        });
-    } catch (error) {
-        console.error("Fout bij importeren:", error);
-        toast({
-            variant: "destructive",
-            title: "Import Mislukt",
-            description: "De kerntaken konden niet worden geïmporteerd. Controleer de console."
-        })
-    } finally {
-        setIsImporting(false);
-    }
+    setIsImporting(false);
   }
   
   const isExamenfunctionaris = user && !user.isAnonymous;
