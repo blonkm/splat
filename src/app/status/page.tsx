@@ -73,7 +73,7 @@ export default function StatusPage() {
             const kerntakenRef = collection(firestore, 'kerntaken');
             // We gebruiken een getDoc op een niet-bestaand document om een 'list' operatie te vermijden maar wel de path security te testen.
             // Een alternatief is een query met limit(1), maar dit is een lichtere check.
-            const docRef = doc(kerntakenRef, '__test_read__');
+            const docRef = doc(kerntakenRef, 'test-read-document');
             await getDoc(docRef); // We verwachten geen data, we checken alleen of de actie is toegestaan.
             setResults(prev => ({...prev, firestoreRead: { status: 'success', message: 'Leesrechten voor publieke data lijken correct.' }}));
         } catch (error: any) {
