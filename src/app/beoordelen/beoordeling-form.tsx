@@ -238,8 +238,10 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }, [scores, werkprocesCriteria]);
 
   const areAllCriteriaScored = useMemo(() => {
-      if (areCriteriaLoading || !werkprocesCriteria) return false;
-      return werkprocesCriteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
+    if (areCriteriaLoading || !werkprocesCriteria) return false;
+    return werkprocesCriteria.every(
+      (c) => typeof scores[c.id]?.score === 'number'
+    );
   }, [scores, werkprocesCriteria, areCriteriaLoading]);
   
   const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && (werkprocesCriteria?.length ?? 0) > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
@@ -701,5 +703,3 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
-
-    
