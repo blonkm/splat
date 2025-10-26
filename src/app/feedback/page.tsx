@@ -23,12 +23,8 @@ import {
   FileWarning,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import {
-  mockFeedbackItems,
-  mockBeoordelaars
-} from '@/lib/data';
 import type { FeedbackItem, FeedbackStatus, FeedbackType } from '@/lib/types';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import {
   Dialog,
   DialogContent,
@@ -39,6 +35,9 @@ import {
 import FeedbackForm from './feedback-form';
 import { formatDistanceToNow } from 'date-fns';
 import { nl } from 'date-fns/locale';
+import { collection, doc } from 'firebase/firestore';
+import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useToast } from '@/hooks/use-toast';
 
 const statusConfig: Record<
   FeedbackStatus,
@@ -61,32 +60,39 @@ const typeConfig: Record<
 
 export default function FeedbackPage() {
   const { user } = useUser();
-  const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>(mockFeedbackItems);
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const feedbackQuery = useMemoFirebase(() => firestore ? collection(firestore, 'feedback') : null, [firestore]);
+  const { data: feedbackItems, isLoading: isFeedbackLoading } = useCollection<FeedbackItem>(feedbackQuery);
+
   const [isFormOpen, setIsFormOpen] = useState(false);
 
-  const handleVote = (id: string) => {
-    setFeedbackItems((prevItems) =>
-      prevItems.map((item) =>
-        item.id === id ? { ...item, votes: item.votes + 1 } : item
-      )
-    );
+  const handleVote = (id: string, currentVotes: number) => {
+    if (!firestore) return;
+    const feedbackRef = doc(firestore, 'feedback', id);
+    updateDocumentNonBlocking(feedbackRef, { votes: currentVotes + 1 });
   };
   
   const handleAddFeedback = (newFeedback: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes'>) => {
-    if (!user) return;
-    const newItem: FeedbackItem = {
+    if (!user || !firestore) return;
+    const feedbackCollection = collection(firestore, 'feedback');
+    const newItem: Omit<FeedbackItem, 'id'> = {
       ...newFeedback,
-      id: `FB-${Date.now()}`,
       authorId: user.uid,
       createdAt: new Date().toISOString(),
       comments: [],
       votes: 1,
     };
-    setFeedbackItems(prev => [newItem, ...prev]);
+    addDocumentNonBlocking(feedbackCollection, newItem);
     setIsFormOpen(false);
+    toast({
+      title: "Feedback Ontvangen",
+      description: "Bedankt voor je verzoek! Het is opgeslagen in de database.",
+    });
   }
 
-  const sortedFeedback = [...feedbackItems].sort((a, b) => b.votes - a.votes);
+  const sortedFeedback = feedbackItems ? [...feedbackItems].sort((a, b) => b.votes - a.votes) : [];
 
   if (!user) {
     return (
@@ -130,18 +136,15 @@ export default function FeedbackPage() {
 
 
       <div className="space-y-4">
-        {sortedFeedback.map((item) => {
-          // This is now matching against Firebase UID, which won't match mockBeoordelaars 'id'.
-          // In a real app, you'd fetch author details from a 'users' collection.
-          // For now, we'll show a generic name or UID.
-          const author = mockBeoordelaars.find(b => b.id === item.authorId); // This might fail now
+        {isFeedbackLoading && <p>Feedback wordt geladen...</p>}
+        {!isFeedbackLoading && sortedFeedback.map((item) => {
           const TypeIcon = typeConfig[item.type].icon;
           const StatusIcon = statusConfig[item.status].icon;
           
           return (
             <Card key={item.id} className="flex flex-col sm:flex-row">
               <div className="flex flex-col items-center justify-center p-4 sm:p-6 bg-secondary/50 sm:border-r">
-                <Button variant="ghost" className="h-auto p-1" onClick={() => handleVote(item.id)}>
+                <Button variant="ghost" className="h-auto p-1" onClick={() => handleVote(item.id, item.votes)}>
                     <ArrowUp className="h-5 w-5" />
                 </Button>
                 <span className="text-xl font-bold font-headline">{item.votes}</span>
@@ -163,7 +166,7 @@ export default function FeedbackPage() {
                      </div>
                   </div>
                    <CardDescription>
-                    Ingediend door {author?.naam || item.authorId.substring(0, 8)} - {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: nl })}
+                    Ingediend door {item.authorId.substring(0, 8)}... - {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: nl })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

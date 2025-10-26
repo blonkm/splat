@@ -1,3 +1,4 @@
+
 'use client';
 
 import { use, useEffect, useState } from 'react';
@@ -19,7 +20,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { mockBeoordelaars } from '@/lib/data';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
@@ -250,7 +250,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     const headers = [
       'Student ID', 'Student Voornaam', 'Student Achternaam', 'Student Email', 'Student Klas',
       'Kerntaak ID', 'Kerntaak Naam', 'Werkproces ID', 'Werkproces Naam', 'Examen Type',
-      'Beoordeling ID', 'Beoordeling Type', 'Beoordeling Status', 'Beoordeling Datum', 'Afname Datum', 'Beoordelaars', 'Eindcijfer',
+      'Beoordeling ID', 'Beoordeling Type', 'Beoordeling Status', 'Beoordeling Datum', 'Afname Datum', 'Beoordelaars IDs', 'Eindcijfer',
       'Criterium ID', 'Criterium Omschrijving', 'Score', 'Criterium Opmerking', 'Algemene Opmerking'
     ];
     
@@ -260,16 +260,14 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       const werkproces = allWerkprocessen.find(wp => wp.id === beoordeling.werkprocesId);
       if (!werkproces) return;
 
-      const beoordelaarsNamen = beoordeling.beoordelaarIds
-        .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
-        .join('; ');
+      const beoordelaarsIds = beoordeling.beoordelaarIds.join('; ');
 
       if (Object.keys(beoordeling.scores).length === 0) {
         const row = [
               escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam), escapeCSV(student.email), escapeCSV(student.klas),
               escapeCSV(werkproces.kerntaakId), escapeCSV(werkproces.kerntaakNaam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
               escapeCSV(beoordeling.id), escapeCSV(beoordeling.type), escapeCSV(beoordeling.status), escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
-              escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsNamen),
+              escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsIds),
               escapeCSV(beoordeling.eindcijfer.toFixed(1)), '', '', '', '', escapeCSV(beoordeling.opmerking)
           ];
           csvRows.push(row.join(','));
@@ -280,7 +278,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam), escapeCSV(student.email), escapeCSV(student.klas),
                 escapeCSV(werkproces.kerntaakId), escapeCSV(werkproces.kerntaakNaam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
                 escapeCSV(beoordeling.id), escapeCSV(beoordeling.type), escapeCSV(beoordeling.status), escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
-                escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsNamen),
+                escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsIds),
                 escapeCSV(beoordeling.eindcijfer.toFixed(1)), escapeCSV(criteriumId), escapeCSV(criteriumInfo?.omschrijving),
                 escapeCSV(scoreData.score), escapeCSV(scoreData.opmerking), escapeCSV(beoordeling.opmerking)
             ];
@@ -299,7 +297,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       const headers = [
         'Student ID', 'Student Voornaam', 'Student Achternaam',
         'Kerntaak ID', 'Kerntaak Naam', 'Werkproces ID', 'Werkproces Naam', 'Examen Type',
-        'Status', 'Eindcijfer', 'Afname Datum', 'Beoordelaars'
+        'Status', 'Eindcijfer', 'Afname Datum', 'Beoordelaars IDs'
       ];
       const csvRows = [headers.join(',')];
 
@@ -316,16 +314,14 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           const werkproces = allWerkprocessen.find(wp => wp.id === beoordeling.werkprocesId);
           if (!werkproces) return;
 
-          const beoordelaarsNamen = beoordeling.beoordelaarIds
-            .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
-            .join('; ');
+          const beoordelaarsIds = beoordeling.beoordelaarIds.join('; ');
           
           const row = [
             escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam),
             escapeCSV(werkproces.kerntaakId), escapeCSV(werkproces.kerntaakNaam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
             escapeCSV(beoordeling.status), escapeCSV(beoordeling.eindcijfer.toFixed(1)),
             escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''),
-            escapeCSV(beoordelaarsNamen)
+            escapeCSV(beoordelaarsIds)
           ];
           csvRows.push(row.join(','));
       });

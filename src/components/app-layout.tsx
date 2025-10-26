@@ -25,13 +25,14 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { AppSidebar } from '@/components/app-sidebar';
-import { useUser, useAuth } from '@/firebase';
-import { mockFeedbackItems } from '@/lib/data';
+import { useUser, useAuth, useFirestore } from '@/firebase';
 import { useState } from 'react';
 import FeedbackForm from '@/app/feedback/feedback-form';
 import { FeedbackItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { signOut } from 'firebase/auth';
+import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { collection } from 'firebase/firestore';
 
 
 function UserMenu() {
@@ -97,24 +98,25 @@ function UserMenu() {
 
 function FloatingFeedbackButton() {
     const { user } = useUser();
+    const firestore = useFirestore();
     const { toast } = useToast();
     const [isFormOpen, setIsFormOpen] = useState(false);
 
     const handleAddFeedback = (newFeedback: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes'>) => {
-        if (!user) return;
-        const newItem: FeedbackItem = {
+        if (!user || !firestore) return;
+        const feedbackCollection = collection(firestore, 'feedback');
+        const newItem: Omit<FeedbackItem, 'id'> = {
             ...newFeedback,
-            id: `FB-${Date.now()}`,
             authorId: user.uid,
             createdAt: new Date().toISOString(),
             comments: [],
             votes: 1,
         };
-        mockFeedbackItems.unshift(newItem);
+        addDocumentNonBlocking(feedbackCollection, newItem);
         setIsFormOpen(false);
         toast({
             title: "Feedback Ontvangen",
-            description: "Bedankt voor je verzoek! Het is toegevoegd aan de lijst.",
+            description: "Bedankt voor je verzoek! Het is opgeslagen in de database.",
         });
     }
     

@@ -23,14 +23,13 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { mockBeoordelaars } from '@/lib/data';
 import type { Werkproces, Kerntaak, Beoordelaar } from '@/lib/types';
 import { useFirestore, useUser, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, getDocs } from 'firebase/firestore';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -47,7 +46,7 @@ function WerkprocessenSkeleton() {
     )
 }
 
-function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit: (werkproces: Werkproces) => void }) {
+function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit: (werkproces: Werkproces & {kerntaakId: string}) => void }) {
     const firestore = useFirestore();
 
     const werkprocessenQuery = useMemoFirebase(() => {
@@ -73,9 +72,7 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
       <TooltipProvider>
         <ul className="space-y-4 pt-2">
             {werkprocessen.map((werkproces) => {
-                 const toegewezenBeoordelaars = (werkproces.beoordelaars || [])
-                    .map(id => mockBeoordelaars.find(b => b.id === id))
-                    .filter((b): b is Beoordelaar => !!b);
+                const toegewezenBeoordelaarIds = werkproces.beoordelaars || [];
 
                 return (
                  <li
@@ -85,19 +82,19 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
                     <div className="font-medium">{getWerkprocesDisplayName(werkproces)}</div>
                      <div className="flex items-center gap-4">
                          <div className="flex items-center -space-x-2">
-                            {toegewezenBeoordelaars.map(beoordelaar => (
-                                <Tooltip key={beoordelaar.id}>
+                            {toegewezenBeoordelaarIds.map(id => (
+                                <Tooltip key={id}>
                                     <TooltipTrigger asChild>
                                         <Avatar className="h-7 w-7 border-2 border-background">
-                                            <AvatarFallback className="text-xs">{beoordelaar.naam.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+                                            <AvatarFallback className="text-xs">{id.substring(0, 2).toUpperCase()}</AvatarFallback>
                                         </Avatar>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        {beoordelaar.naam}
+                                        {id}
                                     </TooltipContent>
                                 </Tooltip>
                             ))}
-                             {toegewezenBeoordelaars.length === 0 && (
+                             {toegewezenBeoordelaarIds.length === 0 && (
                                 <Badge variant="outline">Geen beoordelaars</Badge>
                              )}
                         </div>
@@ -108,7 +105,7 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => onEdit(werkproces)}>
+                                <DropdownMenuItem onClick={() => onEdit({ ...werkproces, kerntaakId })}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     Beoordelaars wijzigen
                                 </DropdownMenuItem>
@@ -133,7 +130,7 @@ export default function WerkprocessenPage() {
   const { toast } = useToast();
 
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
-  const [selectedWerkproces, setSelectedWerkproces] = useState<Werkproces | null>(null);
+  const [selectedWerkproces, setSelectedWerkproces] = useState<(Werkproces & { kerntaakId: string }) | null>(null);
 
   const kerntakenQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -142,36 +139,20 @@ export default function WerkprocessenPage() {
   
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
 
-  const handleEditWerkproces = (werkproces: Werkproces) => {
+  const handleEditWerkproces = (werkproces: Werkproces & { kerntaakId: string }) => {
     setSelectedWerkproces(werkproces);
     setIsEditDialogOpen(true);
   }
 
-  const handleSaveChanges = (updatedWerkproces: Werkproces) => {
-    if (!firestore || !selectedWerkproces?.id || !kerntaken) return;
+  const handleSaveChanges = async (updatedWerkproces: Werkproces & { kerntaakId: string }) => {
+    if (!firestore || !selectedWerkproces?.id) return;
     
-    // Find kerntaakId first
-    let kerntaakId: string | undefined;
-    for (const kt of kerntaken) {
-        // This is inefficient. Ideally, the werkproces would have a kerntaakId field.
-        // For now, we simulate finding it. This is a temporary solution.
-        // In a real app, this lookup might be different.
-        // Let's assume we can find it somehow for the prototype.
-        // The mockKerntaken logic was doing this, so we replicate:
-        const { mockKerntaken } = require('@/lib/data');
-        const mkt = mockKerntaken.find((m: any) => m.id === kt.id);
-        if (mkt && mkt.werkprocessen.some((wp: any) => wp.id === selectedWerkproces.id)) {
-            kerntaakId = kt.id;
-            break;
-        }
-    }
-
-    if (!kerntaakId) {
-        toast({ variant: "destructive", title: "Fout", description: "Kon kerntaak niet vinden."})
-        return;
-    }
-
-    const werkprocesRef = doc(firestore, 'kerntaken', kerntaakId, 'werkprocessen', selectedWerkproces.id);
+    const werkprocesRef = doc(firestore, 'kerntaken', updatedWerkproces.kerntaakId, 'werkprocessen', selectedWerkproces.id);
+    
+    // We need to fetch all beoordelaars from the database to validate against.
+    // For now, we will assume the IDs are correct as we don't have a 'beoordelaars' collection.
+    const alleBeoordelaarIds = []; // This would be fetched in a real app.
+    
     updateDocumentNonBlocking(werkprocesRef, { beoordelaars: updatedWerkproces.beoordelaars });
 
     toast({
@@ -251,7 +232,7 @@ export default function WerkprocessenPage() {
             {selectedWerkproces && (
                 <WerkprocesEditForm
                     werkproces={selectedWerkproces}
-                    alleBeoordelaars={mockBeoordelaars}
+                    alleBeoordelaars={[]} // Pass empty array as we don't have a live collection for this
                     onSave={handleSaveChanges}
                     onCancel={() => setIsEditDialogOpen(false)}
                 />
@@ -261,5 +242,3 @@ export default function WerkprocessenPage() {
     </>
   );
 }
-
-    

@@ -27,7 +27,6 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { mockBeoordelaars } from '@/lib/data'; // Keep for beoordelaar info for now
 import type { Student, Werkproces, Kerntaak, Criterium, Beoordeling, ExamenType, Beoordelaar } from '@/lib/types';
 import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -56,19 +55,14 @@ type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string };
 
 // This is a temporary lookup to map a firebase user to a mock 'Beoordelaar'
 // In a real app, this would come from a 'users' collection in Firestore
-const getBeoordelaarFromUser = (user: import('firebase/auth').User | null): Beoordelaar | undefined => {
+const getBeoordelaarFromUser = (user: import('firebase/auth').User | null): Partial<Beoordelaar> | undefined => {
   if (!user) return undefined;
   // This is a super naive mapping, just for the prototype
-  // It finds the beoordelaar whose email STARTS WITH the relevant part of the user's email.
-  // This is brittle. A better way would be exact match.
-  const userEmail = user.email?.toLowerCase();
-  if (!userEmail) return undefined;
-  
   if (user.isAnonymous) {
-      return mockBeoordelaars.find(b => b.id === 'dviolenus');
+      return { id: user.uid, rol: 'docent' };
   }
-
-  return mockBeoordelaars.find(b => userEmail === b.email.toLowerCase());
+  // Assume non-anonymous are 'examenfunctionaris' for now.
+  return { id: user.uid, email: user.email || '', rol: 'examenfunctionaris' };
 }
 
 export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
@@ -155,7 +149,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const existingBeoordeling = useMemo(() => {
     if (!currentBeoordelaar) return undefined;
     if (mode === 'eigen') {
-        const ownAssessment = individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id));
+        const ownAssessment = individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id!));
         if (ownAssessment) return ownAssessment;
 
         // Examenfunctionaris can 'take over' an assessment slot if it's not theirs
@@ -282,11 +276,11 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         } else if (existingBeoordeling && currentBeoordelaar.rol === 'examenfunctionaris') {
              // EF takes over an existing assessment
             beoordelingId = existingBeoordeling.id;
-            beoordelaars = [currentBeoordelaar.id];
+            beoordelaars = [currentBeoordelaar.id!];
         } else {
             // New assessment
             beoordelingId = uuidv4();
-            beoordelaars = [currentBeoordelaar.id];
+            beoordelaars = [currentBeoordelaar.id!];
         }
     } else { // 'samen'
         beoordelingId = existingBeoordeling?.id || uuidv4();
@@ -357,8 +351,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }
   
   const [b1, b2] = individueleBeoordelingen;
-  const beoordelaar1 = b1 ? mockBeoordelaars.find(b => b.id === b1.beoordelaarIds[0]) : undefined;
-  const beoordelaar2 = b2 ? mockBeoordelaars.find(b => b.id === b2.beoordelaarIds[0]) : undefined;
 
   const pageTitle = mode === 'eigen' ? "Eigen Beoordeling" : "Gezamenlijke Beoordeling";
   const pageDescription = mode === 'eigen' 
@@ -599,7 +591,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                     </div>
                   )}
 
-                  {mode === 'samen' && canDoJointAssessment && b1 && b2 && beoordelaar1 && beoordelaar2 && (
+                  {mode === 'samen' && canDoJointAssessment && b1 && b2 && (
                     <div className="space-y-4">
                         <div className="font-medium flex items-center justify-between">
                             <span className="flex items-center gap-1.5">{index + 1}. {criterium.omschrijving}
@@ -642,14 +634,14 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
                         <div className="grid gap-6 md:grid-cols-3">
                             <div className="flex flex-col space-y-2 p-3 bg-secondary/50 rounded-md">
-                                <Label className="text-muted-foreground">{beoordelaar1.naam}</Label>
+                                <Label className="text-muted-foreground">Beoordelaar 1</Label>
                                 <p className="font-bold text-xl">{b1.scores[criterium.id]?.score}</p>
                                 {b1.scores[criterium.id]?.opmerking && (
                                     <p className="text-sm italic text-muted-foreground">"{b1.scores[criterium.id].opmerking}"</p>
                                 )}
                             </div>
                              <div className="flex flex-col space-y-2 p-3 bg-secondary/50 rounded-md">
-                                <Label className="text-muted-foreground">{beoordelaar2.naam}</Label>
+                                <Label className="text-muted-foreground">Beoordelaar 2</Label>
                                 <p className="font-bold text-xl">{b2.scores[criterium.id]?.score}</p>
                                 {b2.scores[criterium.id]?.opmerking && (
                                     <p className="text-sm italic text-muted-foreground">"{b2.scores[criterium.id].opmerking}"</p>
