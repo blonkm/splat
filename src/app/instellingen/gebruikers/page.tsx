@@ -32,7 +32,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { MoreHorizontal, ShieldCheck, User, Shield } from 'lucide-react';
 import { useUser } from '@/firebase';
-import { listUsers, ListUsersResult, setUserRole, SetUserRoleResult } from '@/ai/flows/user-management-flows';
+import { listUsers, ListUsersResult, setUserRole } from '@/ai/flows/user-management-flows';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -174,6 +174,15 @@ export default function GebruikersPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
+                    {error && (
+                         <Alert variant="destructive" className="mb-4">
+                            <Shield className="h-4 w-4" />
+                            <AlertTitle>Fout bij laden van gebruikers</AlertTitle>
+                            <AlertDescription>
+                                {error}
+                            </AlertDescription>
+                        </Alert>
+                    )}
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -189,6 +198,7 @@ export default function GebruikersPage() {
                                     <TableRow key={u.uid}>
                                         <TableCell>
                                             <div className="font-medium">{u.displayName || u.email}</div>
+                                            <div className="text-xs text-muted-foreground">{u.uid}</div>
                                             <div className="text-xs text-muted-foreground">{u.email}</div>
                                         </TableCell>
                                         <TableCell>
