@@ -1,4 +1,3 @@
-
 'use client';
 
 import { use } from 'react';
@@ -14,10 +13,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { mockKerntaken } from '@/lib/data';
+import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useMemo } from 'react';
-import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student } from '@/lib/types';
+import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
 import { doc, collection } from 'firebase/firestore';
@@ -194,43 +193,77 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const { data: studentBeoordelingen, isLoading: areBeoordelingenLoading } = useCollection<Beoordeling>(beoordelingenQuery);
 
 
-  const findWerkprocesAndKerntaak = (werkprocesId: string) => {
+  const findWerkprocesAndKerntaak = (werkprocesId: string): { werkproces?: Werkproces, kerntaak?: Kerntaak, criteria?: Criterium[] } => {
     for (const kerntaak of mockKerntaken) {
         const werkproces = kerntaak.werkprocessen.find(wp => wp.id === werkprocesId);
         if (werkproces) {
-            return { werkproces, kerntaak };
+            return { werkproces, kerntaak, criteria: werkproces.criteria };
         }
     }
-    return { werkproces: undefined, kerntaak: undefined };
+    return { werkproces: undefined, kerntaak: undefined, criteria: undefined };
   }
 
   const handleExport = () => {
     if (!student || !studentBeoordelingen) return;
 
-    const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum Afname', 'Eindcijfer', 'Algemene Opmerking'];
+    const headers = [
+      'Student ID', 'Student Voornaam', 'Student Achternaam', 'Student Email', 'Student Klas',
+      'Kerntaak ID', 'Kerntaak Naam', 'Werkproces ID', 'Werkproces Naam', 'Examen Type',
+      'Beoordeling ID', 'Beoordeling Type', 'Beoordeling Status', 'Beoordeling Datum', 'Afname Datum', 'Beoordelaars', 'Eindcijfer',
+      'Criterium ID', 'Criterium Omschrijving', 'Score', 'Criterium Opmerking', 'Algemene Opmerking'
+    ];
     
     const csvRows = [headers.join(',')];
 
+    const escapeCSV = (str: string | number | undefined | null) => {
+        if (str === null || str === undefined) return '""';
+        const stringVal = String(str);
+        if (stringVal.includes('"') || stringVal.includes(',')) {
+            return `"${stringVal.replace(/"/g, '""')}"`;
+        }
+        return `"${stringVal}"`;
+    };
+
     studentBeoordelingen.forEach(beoordeling => {
-      const { werkproces, kerntaak } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
-      if (werkproces && kerntaak) {
-        const row = [
-          kerntaak.id,
-          `"${kerntaak.naam}"`,
-          werkproces.id,
-          `"${werkproces.naam}"`,
-          beoordeling.examenType,
-          beoordeling.status,
-          beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : 'N/A',
-          beoordeling.eindcijfer.toFixed(1),
-          `"${beoordeling.opmerking || ''}"`
-        ];
-        csvRows.push(row.join(','));
-      }
+      const { werkproces, kerntaak, criteria } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
+      if (!werkproces || !kerntaak || !criteria) return;
+
+      const beoordelaarsNamen = beoordeling.beoordelaarIds
+        .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
+        .join('; ');
+
+      Object.entries(beoordeling.scores).forEach(([criteriumId, scoreData]) => {
+          const criteriumInfo = criteria.find(c => c.id === criteriumId);
+          const row = [
+              escapeCSV(student.id),
+              escapeCSV(student.voornaam),
+              escapeCSV(student.achternaam),
+              escapeCSV(student.email),
+              escapeCSV(student.klas),
+              escapeCSV(kerntaak.id),
+              escapeCSV(kerntaak.naam),
+              escapeCSV(werkproces.id),
+              escapeCSV(werkproces.naam),
+              escapeCSV(beoordeling.examenType),
+              escapeCSV(beoordeling.id),
+              escapeCSV(beoordeling.type),
+              escapeCSV(beoordeling.status),
+              escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
+              escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''),
+              escapeCSV(beoordelaarsNamen),
+              escapeCSV(beoordeling.eindcijfer.toFixed(1)),
+              escapeCSV(criteriumId),
+              escapeCSV(criteriumInfo?.omschrijving),
+              escapeCSV(scoreData.score),
+              escapeCSV(scoreData.opmerking),
+              escapeCSV(beoordeling.opmerking)
+          ];
+          csvRows.push(row.join(','));
+      });
     });
 
     const csvString = csvRows.join('\r\n');
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' }); // Add BOM for Excel
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
