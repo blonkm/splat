@@ -1,7 +1,11 @@
 
+'use server';
+
 require('dotenv').config({ path: './.env' });
 import { initializeApp, getApps, App, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const getFirebaseAdminApp = (): App => {
     const apps = getApps();
@@ -9,27 +13,24 @@ const getFirebaseAdminApp = (): App => {
         return apps[0]!;
     }
     
-    // In een echte productieomgeving (zoals Cloud Run) worden service account credentials
-    // automatisch gevonden. Voor lokale ontwikkeling moet u verwijzen naar een
-    // service account JSON-bestand via een omgevingsvariabele.
-    if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    // Pad naar de service account key in de root van het project
+    const serviceAccountPath = path.resolve('./service-account-key.json');
+
+    // Controleer of het service account bestand bestaat voor lokale ontwikkeling
+    if (fs.existsSync(serviceAccountPath)) {
        try {
-        // Probeer eerst te initialiseren met de expliciete credential.
-        // Dit is de meest betrouwbare methode voor lokale ontwikkeling.
+        console.log("Service account key gevonden, initialiseren met credentials...");
         return initializeApp({
-          credential: cert(process.env.GOOGLE_APPLICATION_CREDENTIALS)
+          credential: cert(serviceAccountPath)
         });
        } catch (e) {
-         console.error('Kon de Firebase Admin SDK niet initialiseren met GOOGLE_APPLICATION_CREDENTIALS.', e);
-         // Als dit mislukt, val dan door naar de standaard initialisatie.
-         // Dit kan werken in omgevingen waar Application Default Credentials (ADC)
-         // op een andere manier zijn geconfigureerd (bijv. via `gcloud auth application-default login`).
+         console.error('Kon de Firebase Admin SDK niet initialiseren met de service-account-key.json.', e);
+         // Fallback naar standaard ADC als de key ongeldig is
        }
     }
 
-    // Fallback voor omgevingen waar ADC is ingesteld zonder de expliciete env-variabele,
-    // of als de GOOGLE_APPLICATION_CREDENTIALS variabele is ingesteld maar ongeldig is.
-    // Dit zal de fout veroorzaken die u ziet als er geen credentials worden gevonden.
+    // Fallback voor productieomgevingen (zoals App Hosting) waar Application Default Credentials (ADC) worden gebruikt.
+    console.log("Geen service account key gevonden. Initialiseren met Application Default Credentials (ADC)...");
     return initializeApp();
 };
 
