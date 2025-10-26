@@ -35,7 +35,7 @@ import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
 import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -114,7 +114,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   
   // Fetch criteria for selected werkproces
   const criteriaQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedWerkproces) return null;
+    if (!firestore || !selectedWerkproces?.kerntaakId || !selectedWerkproces?.id) return null;
     return collection(firestore, `kerntaken/${selectedWerkproces.kerntaakId}/werkprocessen/${selectedWerkproces.id}/criteria`);
   }, [firestore, selectedWerkproces]);
 
@@ -238,9 +238,9 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }, [scores, werkprocesCriteria]);
 
   const areAllCriteriaScored = useMemo(() => {
-      if (!werkprocesCriteria) return false;
+      if (areCriteriaLoading || !werkprocesCriteria) return false;
       return werkprocesCriteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
-  }, [scores, werkprocesCriteria]);
+  }, [scores, werkprocesCriteria, areCriteriaLoading]);
   
   const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && (werkprocesCriteria?.length ?? 0) > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
