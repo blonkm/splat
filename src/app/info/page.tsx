@@ -6,7 +6,7 @@ export default function InfoPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-lg font-semibold md:text-2xl font-headline">Over dit Prototype</h1>
+        <h1 className="text-lg font-semibold md:text-2xl font-headline">Over deze Applicatie</h1>
         <p className="text-muted-foreground">
           Belangrijke informatie over de huidige status van de applicatie.
         </p>
@@ -15,29 +15,29 @@ export default function InfoPage() {
       <Card className="border-primary/50 bg-primary/5">
         <CardHeader>
           <CardTitle className="font-headline flex items-center gap-2">
-            <AlertTriangle className="h-6 w-6 text-primary" />
-            Let op: Dit is een Prototype
+            <DatabaseZap className="h-6 w-6 text-primary" />
+            Live Applicatie met Firebase Database
           </CardTitle>
           <CardDescription>
-            Deze applicatie is momenteel een interactief prototype, bedoeld om feedback te verzamelen over de werking en het gebruiksgemak.
+            Deze applicatie is nu direct verbonden met een live Firebase database. Alle wijzigingen die u maakt, worden in real-time opgeslagen.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
             <div className="flex items-start gap-4 p-4 rounded-md border bg-background">
-                <DatabaseZap className="h-8 w-8 text-destructive shrink-0 mt-1" />
+                <DatabaseZap className="h-8 w-8 text-green-600 shrink-0 mt-1" />
                 <div>
-                    <h3 className="font-semibold">Data wordt niet permanent opgeslagen</h3>
+                    <h3 className="font-semibold">Data wordt nu permanent opgeslagen</h3>
                     <p className="text-sm text-muted-foreground">
-                        Alle gegevens die u invoert (zoals beoordelingen, feedback of opmerkingen) worden alleen tijdelijk in uw browser onthouden. Zodra u de pagina ververst of de browser sluit, zal alle ingevoerde data gereset worden naar de beginstaat.
+                        Alle gegevens die u invoert (zoals beoordelingen, nieuwe studenten, of feedback) worden direct opgeslagen in de live Firestore database. Deze data blijft bewaard, ook als u de browser sluit.
                     </p>
                 </div>
             </div>
              <div className="flex items-start gap-4 p-4 rounded-md border bg-background">
-                <Users className="h-8 w-8 text-destructive shrink-0 mt-1" />
+                <Users className="h-8 w-8 text-blue-600 shrink-0 mt-1" />
                 <div>
-                    <h3 className="font-semibold">Inloggen is een simulatie</h3>
+                    <h3 className="font-semibold">Inloggen met echte accounts</h3>
                     <p className="text-sm text-muted-foreground">
-                        Het gebruikersmenu rechtsboven is een simulatie. U kunt wisselen tussen verschillende rollen (docent, examenfunctionaris) om de verschillen in de interface te zien. Er is geen echt wachtwoordsysteem; de applicatie is momenteel openbaar toegankelijk voor iedereen met de link.
+                        Het inlogsysteem maakt nu gebruik van Firebase Authentication. Als u inlogt of een account aanmaakt, wordt er een echte gebruiker aangemaakt in het systeem. De rollen (docent, examenfunctionaris) worden momenteel nog wel gesimuleerd op basis van uw e-mailadres.
                     </p>
                 </div>
             </div>
@@ -45,11 +45,11 @@ export default function InfoPage() {
       </Card>
        <Card>
          <CardHeader>
-            <CardTitle className="text-base font-semibold">Doel van dit Prototype</CardTitle>
+            <CardTitle className="text-base font-semibold">Volgende Stappen</CardTitle>
          </CardHeader>
         <CardContent>
             <p className="text-sm text-muted-foreground">
-                Het doel van deze fase is om waardevolle feedback te verzamelen over de voorgestelde workflow en de algehele gebruikerservaring. Voel u vrij om alles uit te proberen en uw bevindingen te delen via de zwevende feedback-knop rechtsonder. Alle input helpt ons om de definitieve versie beter te maken.
+                Nu de basis van de applicatie stabiel is en verbonden is met de database, kunnen we ons richten op het verfijnen van de workflows en het toevoegen van nieuwe functionaliteiten. Uw feedback via de knop rechtsonder is hierbij van onschatbare waarde.
             </p>
         </CardContent>
       </Card>
