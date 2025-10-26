@@ -10,6 +10,12 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -165,7 +171,6 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const { user } = useUser();
   const firestore = useFirestore();
   
-  // Correctly unwrap the params promise using React.use()
   const resolvedParams = use(params);
   const studentId = resolvedParams.id;
   
@@ -179,14 +184,9 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const beoordelingenQuery = useMemoFirebase(() => {
     if (!firestore || !user || !studentId) return null;
     const basePath = `studenten/${studentId}/beoordelingen`;
-     // For non-anonymous users (examenfunctionaris), fetch all assessments for the student.
     if (!user.isAnonymous) {
       return collection(firestore, basePath);
     }
-    // For anonymous users (docent), the logic might need to be more complex, 
-    // maybe filtering by beoordelaarIds. Firestore security rules would be the primary gate.
-    // For this prototype, we'll fetch all and filter on client, assuming rules allow it.
-    // A real app might use a query: query(collection(firestore, basePath), where('beoordelaarIds', 'array-contains', user.uid));
     return collection(firestore, basePath);
   }, [firestore, user, studentId]);
 
@@ -202,8 +202,28 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     }
     return { werkproces: undefined, kerntaak: undefined, criteria: undefined };
   }
+  
+  const escapeCSV = (str: string | number | undefined | null) => {
+      if (str === null || str === undefined) return '""';
+      const stringVal = String(str);
+      if (stringVal.includes('"') || stringVal.includes(',')) {
+          return `"${stringVal.replace(/"/g, '""')}"`;
+      }
+      return `"${stringVal}"`;
+  };
 
-  const handleExport = () => {
+  const downloadCSV = (csvString: string, filename: string) => {
+    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' }); // Add BOM for Excel
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+  
+  const handleExportAllCriteria = () => {
     if (!student || !studentBeoordelingen) return;
 
     const headers = [
@@ -215,15 +235,6 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     
     const csvRows = [headers.join(',')];
 
-    const escapeCSV = (str: string | number | undefined | null) => {
-        if (str === null || str === undefined) return '""';
-        const stringVal = String(str);
-        if (stringVal.includes('"') || stringVal.includes(',')) {
-            return `"${stringVal.replace(/"/g, '""')}"`;
-        }
-        return `"${stringVal}"`;
-    };
-
     studentBeoordelingen.forEach(beoordeling => {
       const { werkproces, kerntaak, criteria } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
       if (!werkproces || !kerntaak || !criteria) return;
@@ -232,45 +243,77 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
         .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
         .join('; ');
 
-      Object.entries(beoordeling.scores).forEach(([criteriumId, scoreData]) => {
-          const criteriumInfo = criteria.find(c => c.id === criteriumId);
-          const row = [
-              escapeCSV(student.id),
-              escapeCSV(student.voornaam),
-              escapeCSV(student.achternaam),
-              escapeCSV(student.email),
-              escapeCSV(student.klas),
-              escapeCSV(kerntaak.id),
-              escapeCSV(kerntaak.naam),
-              escapeCSV(werkproces.id),
-              escapeCSV(werkproces.naam),
-              escapeCSV(beoordeling.examenType),
-              escapeCSV(beoordeling.id),
-              escapeCSV(beoordeling.type),
-              escapeCSV(beoordeling.status),
-              escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
-              escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''),
-              escapeCSV(beoordelaarsNamen),
-              escapeCSV(beoordeling.eindcijfer.toFixed(1)),
-              escapeCSV(criteriumId),
-              escapeCSV(criteriumInfo?.omschrijving),
-              escapeCSV(scoreData.score),
-              escapeCSV(scoreData.opmerking),
-              escapeCSV(beoordeling.opmerking)
+      if (Object.keys(beoordeling.scores).length === 0) {
+        // Create a row even if there are no scores, to show the assessment exists
+        const row = [
+              escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam), escapeCSV(student.email), escapeCSV(student.klas),
+              escapeCSV(kerntaak.id), escapeCSV(kerntaak.naam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
+              escapeCSV(beoordeling.id), escapeCSV(beoordeling.type), escapeCSV(beoordeling.status), escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
+              escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsNamen),
+              escapeCSV(beoordeling.eindcijfer.toFixed(1)), '', '', '', '', escapeCSV(beoordeling.opmerking)
           ];
           csvRows.push(row.join(','));
-      });
+      } else {
+        Object.entries(beoordeling.scores).forEach(([criteriumId, scoreData]) => {
+            const criteriumInfo = criteria.find(c => c.id === criteriumId);
+            const row = [
+                escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam), escapeCSV(student.email), escapeCSV(student.klas),
+                escapeCSV(kerntaak.id), escapeCSV(kerntaak.naam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
+                escapeCSV(beoordeling.id), escapeCSV(beoordeling.type), escapeCSV(beoordeling.status), escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
+                escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsNamen),
+                escapeCSV(beoordeling.eindcijfer.toFixed(1)), escapeCSV(criteriumId), escapeCSV(criteriumInfo?.omschrijving),
+                escapeCSV(scoreData.score), escapeCSV(scoreData.opmerking), escapeCSV(beoordeling.opmerking)
+            ];
+            csvRows.push(row.join(','));
+        });
+      }
     });
 
     const csvString = csvRows.join('\r\n');
-    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' }); // Add BOM for Excel
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-    link.setAttribute('download', `resultaten_${student.id}_${student.voornaam}_${student.achternaam}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCSV(csvString, `resultaten_alle_criteria_${student.id}.csv`);
+  };
+
+  const handleExportFinalGrades = () => {
+     if (!student || !studentBeoordelingen) return;
+
+      const headers = [
+        'Student ID', 'Student Voornaam', 'Student Achternaam',
+        'Kerntaak ID', 'Kerntaak Naam', 'Werkproces ID', 'Werkproces Naam', 'Examen Type',
+        'Status', 'Eindcijfer', 'Afname Datum', 'Beoordelaars'
+      ];
+      const csvRows = [headers.join(',')];
+
+      // Group assessments by werkproces and examentype to find the final one
+      const finalAssessments = new Map<string, Beoordeling>();
+      studentBeoordelingen.forEach(b => {
+          const key = `${b.werkprocesId}-${b.examenType}`;
+          const existing = finalAssessments.get(key);
+          // A joint assessment is always final. Otherwise, take the most recent one.
+          if (b.type === 'gezamenlijk' || !existing || (existing.type !== 'gezamenlijk' && new Date(b.datum) > new Date(existing.datum))) {
+              finalAssessments.set(key, b);
+          }
+      });
+      
+      finalAssessments.forEach(beoordeling => {
+          const { werkproces, kerntaak } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
+          if (!werkproces || !kerntaak) return;
+
+          const beoordelaarsNamen = beoordeling.beoordelaarIds
+            .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
+            .join('; ');
+          
+          const row = [
+            escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam),
+            escapeCSV(kerntaak.id), escapeCSV(kerntaak.naam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
+            escapeCSV(beoordeling.status), escapeCSV(beoordeling.eindcijfer.toFixed(1)),
+            escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''),
+            escapeCSV(beoordelaarsNamen)
+          ];
+          csvRows.push(row.join(','));
+      });
+      
+      const csvString = csvRows.join('\r\n');
+      downloadCSV(csvString, `resultaten_eindcijfers_${student.id}.csv`);
   };
   
   if (!user) {
@@ -316,10 +359,22 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           </div>
         </div>
         <div className="flex gap-2">
-            <Button onClick={handleExport} variant="outline">
-              <Download className="mr-2 h-4 w-4" />
-              Export CSV
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Download className="mr-2 h-4 w-4" />
+                  Export
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={handleExportFinalGrades}>
+                  Exporteer Alleen Eindcijfers (samenvatting)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleExportAllCriteria}>
+                  Exporteer Alle Criteria (uitgebreid)
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button asChild>
             <Link href={`/beoordelen/eigen?studentId=${student.id}`}>
                 <PlusCircle className="mr-2 h-4 w-4" />
