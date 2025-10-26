@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ArrowUpDown, Upload, LogIn, ClipboardCheck, Download } from 'lucide-react';
+import { PlusCircle, ArrowUpDown, Upload, LogIn, ClipboardCheck, Download, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -31,7 +31,7 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { Student } from '@/lib/types';
-import { collection } from 'firebase/firestore';
+import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -69,6 +69,7 @@ function StudentenTableSkeleton() {
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isUpdatingEmails, setIsUpdatingEmails] = useState(false);
   const firestore = useFirestore();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
@@ -98,6 +99,54 @@ export default function StudentenPage() {
         title: "Toevoegen Mislukt",
         description: "De student kon niet worden toegevoegd."
        });
+    }
+  };
+
+  const handleEmailUpdate = async () => {
+    if (!firestore) {
+        toast({ variant: 'destructive', title: 'Database niet beschikbaar'});
+        return;
+    };
+
+    setIsUpdatingEmails(true);
+    let updatedCount = 0;
+    try {
+        const studentenRef = collection(firestore, 'studenten');
+        const querySnapshot = await getDocs(studentenRef);
+        const batch = writeBatch(firestore);
+
+        querySnapshot.forEach(documentSnapshot => {
+            const student = documentSnapshot.data() as Student;
+            if (student.email && student.email.includes('@stud.epiaruba.com')) {
+                const correctedEmail = student.email.replace('@stud.epiaruba.com', '@my.epiaruba.com');
+                const docRef = doc(firestore, 'studenten', documentSnapshot.id);
+                batch.update(docRef, { email: correctedEmail });
+                updatedCount++;
+            }
+        });
+
+        if (updatedCount > 0) {
+            await batch.commit();
+            toast({
+                title: 'E-mails Succesvol Bijgewerkt',
+                description: `${updatedCount} e-mailadres(sen) zijn gecorrigeerd in de database.`,
+            });
+        } else {
+            toast({
+                title: 'Geen Actie Nodig',
+                description: 'Alle e-mailadressen in de database waren al correct.',
+            });
+        }
+
+    } catch (error) {
+        console.error("Error updating emails:", error);
+        toast({
+            variant: "destructive",
+            title: "Update Mislukt",
+            description: "Er is een fout opgetreden bij het bijwerken van de e-mailadressen."
+        });
+    } finally {
+        setIsUpdatingEmails(false);
     }
   };
 
@@ -227,6 +276,12 @@ export default function StudentenPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
+           <Button size="sm" variant="outline" className="h-8 gap-1" onClick={handleEmailUpdate} disabled={isUpdatingEmails}>
+            <MailCheck className="h-3.5 w-3.5" />
+            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+              {isUpdatingEmails ? "Bezig..." : "Update E-mails"}
+            </span>
+          </Button>
           <Button size="sm" variant="outline" className="h-8 gap-1" onClick={handleExportAll}>
             <Download className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
@@ -317,3 +372,5 @@ export default function StudentenPage() {
     </>
   );
 }
+
+    
