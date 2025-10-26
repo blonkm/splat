@@ -1,5 +1,6 @@
 
 
+
 export interface Criterium {
   id: string;
   omschrijving: string;
@@ -83,4 +84,12 @@ export interface FeedbackItem {
     comment: string;
     createdAt: string;
   }[];
+}
+
+
+// Add this to the end of the file
+declare module 'firebase/auth' {
+  interface User {
+    customClaims?: { [key: string]: any };
+  }
 }

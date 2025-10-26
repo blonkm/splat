@@ -46,7 +46,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const isActive = (href: string) => {
     // Special case for some paths to match their sub-paths
-    if (["/beoordelen", "/feedback", "/studenten", "/status"].includes(href)) {
+    if (["/beoordelen", "/feedback", "/studenten", "/status", "/instellingen"].includes(href)) {
       return pathname.startsWith(href);
     }
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
