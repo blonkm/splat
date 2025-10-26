@@ -2,7 +2,6 @@
 'use server';
 
 import { adminAuth } from '../firebase';
-import { z } from 'zod';
 
 /**
  * @fileOverview User management server actions for Firebase Authentication.
@@ -11,31 +10,26 @@ import { z } from 'zod';
  * - setUserRole: A server action to set a custom role for a user.
  */
 
-// Schema for listUsers output
-const ListUsersOutputSchema = z.object({
-    users: z.array(z.object({
-        uid: z.string(),
-        email: z.string().optional().nullable(),
-        displayName: z.string().optional().nullable(),
-        photoURL: z.string().optional().nullable(),
-        disabled: z.boolean(),
-        customClaims: z.record(z.any()).optional().nullable(),
-    })),
-});
-type ListUsersResult = z.infer<typeof ListUsersOutputSchema>;
+interface ListUsersResult {
+    users: {
+        uid: string;
+        email?: string | null;
+        displayName?: string | null;
+        photoURL?: string | null;
+        disabled: boolean;
+        customClaims?: { [key: string]: any } | null;
+    }[];
+}
 
-// Schema for setUserRole input
-const SetUserRoleInputSchema = z.object({
-    uid: z.string().describe('The UID of the user to modify.'),
-    role: z.enum(['docent', 'examenfunctionaris']).describe('The role to assign to the user.'),
-});
-type SetUserRoleInput = z.infer<typeof SetUserRoleInputSchema>;
+interface SetUserRoleInput {
+    uid: string;
+    role: 'docent' | 'examenfunctionaris';
+}
 
-const SetUserRoleOutputSchema = z.object({
-    status: z.string(),
-    message: z.string().optional(),
-});
-type SetUserRoleResult = z.infer<typeof SetUserRoleOutputSchema>;
+interface SetUserRoleResult {
+    status: string;
+    message?: string;
+}
 
 
 /**
