@@ -59,7 +59,16 @@ type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string };
 const getBeoordelaarFromUser = (user: import('firebase/auth').User | null): Beoordelaar | undefined => {
   if (!user) return undefined;
   // This is a super naive mapping, just for the prototype
-  return mockBeoordelaars.find(b => b.email.startsWith(user.isAnonymous ? 'dviolenus' : 'mvanderblonk'));
+  // It finds the beoordelaar whose email STARTS WITH the relevant part of the user's email.
+  // This is brittle. A better way would be exact match.
+  const userEmail = user.email?.toLowerCase();
+  if (!userEmail) return undefined;
+  
+  if (user.isAnonymous) {
+      return mockBeoordelaars.find(b => b.id === 'dviolenus');
+  }
+
+  return mockBeoordelaars.find(b => userEmail === b.email.toLowerCase());
 }
 
 export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
@@ -87,6 +96,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   // Data fetching from Firestore
   const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(useMemoFirebase(() => firestore ? collection(firestore, 'studenten') : null, [firestore]));
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
+  
   const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithKerntaakId[]>([]);
   const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
 
@@ -112,15 +122,13 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     [selectedWerkprocesId, allWerkprocessen]
   );
   
-  // Fetch criteria for selected werkproces
   const criteriaQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedWerkproces?.kerntaakId || !selectedWerkproces?.id) return null;
+    if (!firestore || !selectedWerkproces) return null;
     return collection(firestore, `kerntaken/${selectedWerkproces.kerntaakId}/werkprocessen/${selectedWerkproces.id}/criteria`);
   }, [firestore, selectedWerkproces]);
 
   const { data: werkprocesCriteria, isLoading: areCriteriaLoading } = useCollection<Criterium>(criteriaQuery);
 
-  
   // Fetch existing beoordelingen
   useEffect(() => {
     if (!firestore || !selectedStudentId || !selectedWerkprocesId || !selectedExamenType) {
@@ -147,7 +155,19 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const existingBeoordeling = useMemo(() => {
     if (!currentBeoordelaar) return undefined;
     if (mode === 'eigen') {
-        return individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id));
+        const ownAssessment = individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id));
+        if (ownAssessment) return ownAssessment;
+
+        // Examenfunctionaris can 'take over' an assessment slot if it's not theirs
+        if (currentBeoordelaar.rol === 'examenfunctionaris' && individueleBeoordelingen.length < 2) {
+            return undefined; // Allows EF to create a new one
+        }
+        if (currentBeoordelaar.rol === 'examenfunctionaris' && individueleBeoordelingen.length > 0) {
+            // EF can edit the first one they find if they need to
+            return individueleBeoordelingen[0];
+        }
+
+        return ownAssessment;
     }
     return gezamenlijkeBeoordeling;
   }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, currentBeoordelaar]);
@@ -158,11 +178,13 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       setOpmerking(existingBeoordeling.opmerking || '');
       setAfnameDatum(existingBeoordeling.afnameDatum ? new Date(existingBeoordeling.afnameDatum) : new Date());
     } else {
+      // Only reset if we are not loading a new set of beoordelingen
       setScores({});
       setOpmerking('');
       setAfnameDatum(new Date());
     }
   }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]);
+
 
   const selectedStudent: Student | undefined = useMemo(
     () => studenten?.find((s) => s.id === selectedStudentId),
@@ -238,7 +260,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }, [scores, werkprocesCriteria]);
 
   const areAllCriteriaScored = useMemo(() => {
-    if (areCriteriaLoading || !werkprocesCriteria) return false;
+    if (areCriteriaLoading || !werkprocesCriteria || werkprocesCriteria.length === 0) return false;
     return werkprocesCriteria.every(
       (c) => typeof scores[c.id]?.score === 'number'
     );
@@ -250,8 +272,27 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const handleSave = () => {
     if (!canSubmit || !currentBeoordelaar || !firestore) return;
     
-    const beoordelaars = mode === 'eigen' ? [currentBeoordelaar.id] : individueleBeoordelingen.map(b => b.beoordelaarIds[0]);
-    const beoordelingId = existingBeoordeling?.id || uuidv4();
+    let beoordelaars: string[];
+    let beoordelingId: string;
+
+    if (mode === 'eigen') {
+        if (existingBeoordeling && currentBeoordelaar.rol !== 'examenfunctionaris') {
+            beoordelingId = existingBeoordeling.id;
+            beoordelaars = existingBeoordeling.beoordelaarIds;
+        } else if (existingBeoordeling && currentBeoordelaar.rol === 'examenfunctionaris') {
+             // EF takes over an existing assessment
+            beoordelingId = existingBeoordeling.id;
+            beoordelaars = [currentBeoordelaar.id];
+        } else {
+            // New assessment
+            beoordelingId = uuidv4();
+            beoordelaars = [currentBeoordelaar.id];
+        }
+    } else { // 'samen'
+        beoordelingId = existingBeoordeling?.id || uuidv4();
+        beoordelaars = individueleBeoordelingen.flatMap(b => b.beoordelaarIds);
+    }
+    
     const beoordelingRef = doc(firestore, 'studenten', selectedStudentId!, 'beoordelingen', beoordelingId);
 
     const newBeoordeling: Omit<Beoordeling, 'id'> = {
@@ -277,7 +318,9 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         description: `De beoordeling voor ${selectedStudent?.voornaam} ${selectedStudent?.achternaam} is opgeslagen in de database.`,
     });
 
-    router.push(`/studenten/${selectedStudentId}`);
+    if (mode === 'samen' || (mode === 'eigen' && existingBeoordeling)) {
+        router.push(`/studenten/${selectedStudentId}`);
+    }
   };
   
   const handleMarkAsEntered = () => {
