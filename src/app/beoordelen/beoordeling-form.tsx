@@ -675,7 +675,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                     <CardDescription>Voeg een algemene opmerking toe om de beoordeling toe te lichten.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Textarea suppressHydrationWarning id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
+                    <Textarea id="opmerking" value={opmerking} onChange={(e) => setOpmerking(e.target.value)} disabled={isFinalized} placeholder="Voer hier uw opmerking in..."/>
                 </CardContent>
             </Card>
           </div>
@@ -738,3 +738,5 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
+
+    
