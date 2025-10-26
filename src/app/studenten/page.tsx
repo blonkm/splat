@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ArrowUpDown, Upload, LogIn, ClipboardCheck } from 'lucide-react';
+import { PlusCircle, ArrowUpDown, Upload, LogIn, ClipboardCheck, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -101,10 +101,48 @@ export default function StudentenPage() {
     }
   };
 
+  const handleExportAll = () => {
+    if (!studenten || studenten.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Geen studenten gevonden',
+        description: 'Er is geen data om te exporteren.',
+      });
+      return;
+    }
+
+    const headers = ['id', 'voornaam', 'achternaam', 'email', 'klas'];
+    const csvRows = [headers.join(',')];
+
+    studenten.forEach(student => {
+      const row = [
+        `"${student.id}"`,
+        `"${student.voornaam}"`,
+        `"${student.achternaam}"`,
+        `"${student.email}"`,
+        `"${student.klas}"`,
+      ];
+      csvRows.push(row.join(','));
+    });
+
+    const csvString = csvRows.join('\r\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', `studenten_export.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    toast({
+        title: 'Export Succesvol',
+        description: `${studenten.length} studenten geëxporteerd naar CSV.`,
+    });
+  };
+
   const studentsWithProgress = useMemo(() => {
     if (!studenten) return [];
-    // TODO: Re-implement progress calculation efficiently, e.g., by denormalizing progress on the student document.
-    // For now, progress is disabled to fix the permission error.
     return studenten.map(student => {
       const progress = 0;
       return { ...student, progress, naam: `${student.voornaam} ${student.achternaam}` };
@@ -189,6 +227,12 @@ export default function StudentenPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" variant="outline" className="h-8 gap-1" onClick={handleExportAll}>
+            <Download className="h-3.5 w-3.5" />
+            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+              Exporteer Alles (CSV)
+            </span>
+          </Button>
           <Button size="sm" className="h-8 gap-1" onClick={() => setIsFormOpen(true)}>
             <PlusCircle className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
@@ -273,5 +317,3 @@ export default function StudentenPage() {
     </>
   );
 }
-
-    
