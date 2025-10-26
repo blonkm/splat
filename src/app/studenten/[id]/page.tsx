@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Loader2 } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -13,12 +13,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
-import { useUser } from '@/firebase';
+import { mockKerntaken, mockBeoordelingen } from '@/lib/data';
+import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import { useMemo } from 'react';
-import type { Beoordeling, ExamenType, Werkproces, Kerntaak } from '@/lib/types';
+import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
+import { doc } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type StudentProfilePageProps = {
   params: {
@@ -128,10 +130,47 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     )
 }
 
+function StudentProfileSkeleton() {
+    return (
+        <div className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                <div>
+                    <Skeleton className="h-8 w-48 mb-2" />
+                    <div className="flex items-center gap-4">
+                        <Skeleton className="h-5 w-32" />
+                        <Skeleton className="h-5 w-48" />
+                    </div>
+                </div>
+                <div className="flex gap-2">
+                    <Skeleton className="h-9 w-28" />
+                    <Skeleton className="h-9 w-40" />
+                </div>
+            </div>
+            <Card>
+                <CardHeader>
+                    <Skeleton className="h-7 w-64" />
+                    <Skeleton className="h-5 w-96" />
+                </CardHeader>
+                <CardContent className="space-y-4">
+                     <Skeleton className="h-12 w-full" />
+                     <Skeleton className="h-12 w-full" />
+                     <Skeleton className="h-12 w-full" />
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
   const { user } = useUser();
+  const firestore = useFirestore();
   
-  const student = mockStudenten.find((s) => s.id === params.id);
+  const studentDocRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return doc(firestore, `studenten/${params.id}`);
+  }, [firestore, params.id]);
+
+  const { data: student, isLoading: isStudentLoading } = useDoc<Student>(studentDocRef);
 
   const findWerkprocesAndKerntaak = (werkprocesId: string) => {
     for (const kerntaak of mockKerntaken) {
@@ -143,23 +182,18 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     return { werkproces: undefined, kerntaak: undefined };
   }
 
-  if (!student) {
-    notFound();
-  }
-
+  // Beoordelingen still come from mock data for now
   const studentBeoordelingen = useMemo(() => {
     if (!user) return [];
-     // In a real app, role would be a custom claim. For now, non-anonymous is 'examenfunctionaris'.
      if (!user.isAnonymous) {
-      return mockBeoordelingen.filter(b => b.studentId === student.id);
+      return mockBeoordelingen.filter(b => b.studentId === params.id);
     }
-    // This part is tricky with anonymous auth and needs a proper user profile mapping
     return mockBeoordelingen.filter(
       (b) =>
-        b.studentId === student.id &&
+        b.studentId === params.id &&
         (b.beoordelaarIds.includes(user.uid) || b.type === 'gezamenlijk')
     );
-  }, [user, student.id]);
+  }, [user, params.id]);
 
   const handleExport = () => {
     if (!student) return;
@@ -208,6 +242,14 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
         </CardContent>
       </Card>
     )
+  }
+
+  if (isStudentLoading) {
+    return <StudentProfileSkeleton />;
+  }
+  
+  if (!student && !isStudentLoading) {
+    notFound();
   }
 
   const getWerkprocesDisplayName = (wp: Werkproces, kt: Kerntaak) => {

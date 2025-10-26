@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { PlusCircle, ArrowUpDown, Upload, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useFirestore, useUser } from '@/firebase';
+import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { mockBeoordelingen, mockStudenten } from '@/lib/data';
 import { Student } from '@/lib/types';
 import { collection, writeBatch, doc } from 'firebase/firestore';
@@ -75,10 +75,12 @@ export default function StudentenPage() {
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
   
-  // GEBRUIK LOKALE MOCK DATA OM DE FOUT TE OMZEILEN
-  const studenten = mockStudenten;
-  const isStudentenLoading = false;
+  const studentenQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'studenten');
+  }, [firestore]);
 
+  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(studentenQuery);
 
   const handleAddStudent = async (data: Omit<Student, 'id'>) => {
     if (!firestore || !user) return;
@@ -86,13 +88,6 @@ export default function StudentenPage() {
       const studentenQuery = collection(firestore, 'studenten');
       addDocumentNonBlocking(studentenQuery, data);
       
-      // Optimistically update mock data as well
-      const newStudent: Student = {
-        ...data,
-        id: `temp-${Math.random()}`
-      };
-      mockStudenten.push(newStudent);
-
       toast({
         title: 'Student Toegevoegd',
         description: `${data.voornaam} ${data.achternaam} is succesvol aan de database toegevoegd.`,
@@ -100,6 +95,11 @@ export default function StudentenPage() {
       setIsFormOpen(false);
     } catch (error) {
        console.error("Error adding student:", error);
+       toast({
+        variant: "destructive",
+        title: "Toevoegen Mislukt",
+        description: "De student kon niet worden toegevoegd."
+       });
     }
   };
 
@@ -121,7 +121,7 @@ export default function StudentenPage() {
 
       toast({
         title: 'Import Succesvol',
-        description: `${mockStudenten.length} studenten zijn geïmporteerd in de database. Herlaad de pagina om de wijzigingen te zien.`,
+        description: `${mockStudenten.length} studenten zijn geïmporteerd in de database. De pagina wordt vernieuwd.`,
       });
     } catch (error) {
         console.error("Fout bij importeren:", error);
@@ -199,7 +199,8 @@ export default function StudentenPage() {
     );
   };
   
-  const isLoading = isUserLoading;
+  const isLoading = isUserLoading || isStudentenLoading;
+  const isExamenfunctionaris = user && !user.isAnonymous;
 
   if (!user && !isUserLoading) {
     return (
@@ -230,17 +231,17 @@ export default function StudentenPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
-           {studenten && !isLoading && (
-            <Button size="sm" className="h-8 gap-1 hidden" onClick={handleImportStudents} disabled={isImporting}>
+           {isExamenfunctionaris && (
+            <Button size="sm" className="h-8 gap-1" onClick={handleImportStudents} disabled={isImporting}>
               <Upload className="h-3.5 w-3.5" />
               <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                {isImporting ? 'Importeren...' : 'Importeer Mock Studenten'}
+                {isImporting ? 'Importeren...' : 'Importeer Studenten'}
               </span>
             </Button>
           )}
           <Button size="sm" className="h-8 gap-1" onClick={() => setIsFormOpen(true)}>
             <PlusCircle className="h-3.5 w-3.5" />
-            <span className="sr-only sm:not-sr-only sm:whitespace-rap">
+            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
               Nieuwe Student
             </span>
           </Button>
@@ -322,7 +323,3 @@ export default function StudentenPage() {
     </>
   );
 }
-
-    
-
-    
