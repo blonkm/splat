@@ -9,7 +9,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, PlusCircle, Upload, FileWarning } from 'lucide-react';
+import { MoreHorizontal, PlusCircle, Upload, FileWarning, Users, Edit } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,13 +24,17 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
-import type { Werkproces, Kerntaak, Criterium } from '@/lib/types';
+import type { Werkproces, Kerntaak, Beoordelaar } from '@/lib/types';
 import { useFirestore, useUser, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { collection, doc, writeBatch, setDoc } from 'firebase/firestore';
+import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 
 function WerkprocessenSkeleton() {
@@ -43,7 +47,7 @@ function WerkprocessenSkeleton() {
     )
 }
 
-function WerkprocessenLijst({ kerntaakId }: { kerntaakId: string }) {
+function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit: (werkproces: Werkproces) => void }) {
     const firestore = useFirestore();
 
     const werkprocessenQuery = useMemoFirebase(() => {
@@ -66,34 +70,59 @@ function WerkprocessenLijst({ kerntaakId }: { kerntaakId: string }) {
     };
 
     return (
+      <TooltipProvider>
         <ul className="space-y-4 pt-2">
-            {werkprocessen.map((werkproces) => (
-                <li
+            {werkprocessen.map((werkproces) => {
+                 const toegewezenBeoordelaars = (werkproces.beoordelaars || [])
+                    .map(id => mockBeoordelaars.find(b => b.id === id))
+                    .filter((b): b is Beoordelaar => !!b);
+
+                return (
+                 <li
                     key={werkproces.id}
-                    className="flex items-center justify-between rounded-md border bg-secondary/30 p-4"
+                    className="flex flex-col sm:flex-row sm:items-center sm:justify-between rounded-md border bg-secondary/30 p-4 gap-4"
                 >
                     <div className="font-medium">{getWerkprocesDisplayName(werkproces)}</div>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem disabled>
-                                Beoordelaars Toewijzen
-                            </DropdownMenuItem>
-                            <DropdownMenuItem disabled>
-                                Wijzigen
-                            </DropdownMenuItem>
-                            <DropdownMenuItem disabled className="text-destructive">
-                                Verwijderen
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                     <div className="flex items-center gap-4">
+                         <div className="flex items-center -space-x-2">
+                            {toegewezenBeoordelaars.map(beoordelaar => (
+                                <Tooltip key={beoordelaar.id}>
+                                    <TooltipTrigger asChild>
+                                        <Avatar className="h-7 w-7 border-2 border-background">
+                                            <AvatarFallback className="text-xs">{beoordelaar.naam.split(' ').map(n => n[0]).join('')}</AvatarFallback>
+                                        </Avatar>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        {beoordelaar.naam}
+                                    </TooltipContent>
+                                </Tooltip>
+                            ))}
+                             {toegewezenBeoordelaars.length === 0 && (
+                                <Badge variant="outline">Geen beoordelaars</Badge>
+                             )}
+                        </div>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => onEdit(werkproces)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Beoordelaars wijzigen
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled className="text-destructive">
+                                    Verwijderen
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                     </div>
                 </li>
-            ))}
+                )
+            })}
         </ul>
+      </TooltipProvider>
     );
 }
 
@@ -114,6 +143,32 @@ export default function WerkprocessenPage() {
   
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
 
+  const handleEditWerkproces = (werkproces: Werkproces) => {
+    setSelectedWerkproces(werkproces);
+    setIsEditDialogOpen(true);
+  }
+
+  const handleSaveChanges = (updatedWerkproces: Werkproces) => {
+    if (!firestore || !selectedWerkproces?.id) return;
+    
+    // Find kerntaakId first
+    const kerntaak = kerntaken?.find(kt => mockKerntaken.find(mkt => mkt.id === kt.id)?.werkprocessen.some(wp => wp.id === selectedWerkproces.id));
+    if (!kerntaak) {
+        toast({ variant: "destructive", title: "Fout", description: "Kon kerntaak niet vinden."})
+        return;
+    }
+
+    const werkprocesRef = doc(firestore, 'kerntaken', kerntaak.id, 'werkprocessen', selectedWerkproces.id);
+    updateDocumentNonBlocking(werkprocesRef, { beoordelaars: updatedWerkproces.beoordelaars });
+
+    toast({
+      title: "Beoordelaars Bijgewerkt",
+      description: `De beoordelaars voor ${selectedWerkproces.naam} zijn opgeslagen.`
+    });
+    setIsEditDialogOpen(false);
+    setSelectedWerkproces(null);
+  };
+
   const handleImport = async () => {
     if (!firestore || isImporting) return;
     setIsImporting(true);
@@ -127,6 +182,7 @@ export default function WerkprocessenPage() {
 
         werkprocessen.forEach(werkproces => {
             const werkprocesRef = doc(kerntaakRef, 'werkprocessen', werkproces.id);
+            // Destructure criteria, but keep the rest, including 'beoordelaars'
             const { criteria, ...werkprocesData } = werkproces;
             batch.set(werkprocesRef, werkprocesData);
             
@@ -146,8 +202,8 @@ export default function WerkprocessenPage() {
     }).catch(error => {
         const contextualError = new FirestorePermissionError({
           operation: 'write',
-          path: 'batch operation', // Batch operations don't have a single path
-          requestResourceData: { note: 'Batch import of kerntaken' },
+          path: 'batch operation: kerntaken import', 
+          requestResourceData: { note: 'Batch import of kerntaken and werkprocessen' },
         });
         errorEmitter.emit('permission-error', contextualError);
         setIsImporting(false);
@@ -211,7 +267,7 @@ export default function WerkprocessenPage() {
                   {kerntaak.naam}
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-6">
-                  <WerkprocessenLijst kerntaakId={kerntaak.id} />
+                  <WerkprocessenLijst kerntaakId={kerntaak.id} onEdit={handleEditWerkproces} />
                 </AccordionContent>
               </div>
             </AccordionItem>
@@ -224,16 +280,16 @@ export default function WerkprocessenPage() {
     <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Beoordelaars Toewijzen</DialogTitle>
+                <DialogTitle>Beoordelaars Wijzigen</DialogTitle>
                 <DialogDescription>
-                    Wijs beoordelaars toe aan het werkproces: <strong>{selectedWerkproces && `${selectedWerkproces.id} ${selectedWerkproces.naam}`}</strong>
+                    Wijs precies twee beoordelaars toe aan het werkproces: <strong>{selectedWerkproces && `${selectedWerkproces.id} ${selectedWerkproces.naam}`}</strong>
                 </DialogDescription>
             </DialogHeader>
             {selectedWerkproces && (
                 <WerkprocesEditForm
                     werkproces={selectedWerkproces}
                     alleBeoordelaars={mockBeoordelaars}
-                    onSave={() => {}}
+                    onSave={handleSaveChanges}
                     onCancel={() => setIsEditDialogOpen(false)}
                 />
             )}
@@ -242,3 +298,5 @@ export default function WerkprocessenPage() {
     </>
   );
 }
+
+    
