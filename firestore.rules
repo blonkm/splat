@@ -1,75 +1,47 @@
-
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isExamenfunctionaris() {
-      // For this prototype, we assume a specific email domain for the 'examenfunctionaris' role.
-      // In a real application, this should be based on custom claims.
-      return isSignedIn() && request.auth.token.email_verified && request.auth.token.email.endsWith('@epiaruba.com');
-    }
-
-    function isDocent() {
-        // Any signed-in user who is not an examenfunctionaris is considered a docent for this prototype.
-        return isSignedIn() && !isExamenfunctionaris();
-    }
-    
-    function isOwner(userId) {
-        return request.auth.uid == userId;
-    }
-
-    // Rules for 'kerntaken' and its subcollections
+    // Allow public read access to the core structure of the program
     match /kerntaken/{kerntaakId} {
-      allow read: if isSignedIn();
-      allow write: if isExamenfunctionaris(); // Only examenfunctionaris can modify kerntaken
+      allow read: if true;
+      allow write: if false; // Should be managed by admins, not app users
 
       match /werkprocessen/{werkprocesId} {
-        allow read: if isSignedIn();
-        allow write: if isExamenfunctionaris(); // Only examenfunctionaris can modify werkprocessen
+        allow read: if true;
+        allow update: if request.auth != null; // Allow logged-in users to change assessors
+        allow create, delete, write: if false;
+
 
         match /criteria/{criteriumId} {
-            allow read: if isSignedIn();
-            allow write: if isExamenfunctionaris();
+          allow read: if true;
+          allow write: if false;
         }
       }
     }
 
-    // Rules for 'studenten' and its subcollections
+    // Allow logged-in users to read all students, but only create/update/delete with auth
     match /studenten/{studentId} {
-      allow read, create, update: if isExamenfunctionaris() || isDocent();
-      allow delete: if isExamenfunctionaris();
-
-      match /beoordelingen/{beoordelingId} {
-        // Anyone can read if they are signed in.
-        allow read: if isSignedIn();
-        // Create: Anyone can create a beoordeling for any student.
-        // Update: You can only update a beoordeling if you are one of the beoordelaars, or you are an examenfunctionaris.
-        allow create: if isSignedIn();
-        allow update: if isSignedIn() && (request.auth.uid in resource.data.beoordelaarIds || isExamenfunctionaris());
-        // Delete: Only an examenfunctionaris can delete a beoordeling.
-        allow delete: if isExamenfunctionaris();
-      }
+      allow read, create, update, delete: if request.auth != null;
     }
-    
-    // Rules for 'feedback' collection
+
+    // Assessments can only be accessed by logged-in users for a specific student path
+    match /studenten/{studentId}/beoordelingen/{beoordelingId} {
+      allow read, write, create, update, delete: if request.auth != null;
+      // Further rules could be: if request.auth.uid == studentId (if student is the user)
+      // or if request.auth.token.role == 'docent' (using custom claims)
+    }
+
+    // Feedback can be read and created by any authenticated user.
     match /feedback/{feedbackId} {
-        allow read: if isSignedIn();
-        // Anyone signed in can create feedback
-        allow create: if isSignedIn();
-        // You can only update votes, or if you are the author or an examenfunctionaris
-        allow update: if isSignedIn() && (isOwner(resource.data.authorId) || isExamenfunctionaris() || request.resource.data.keys().hasOnly(['votes']));
-        allow delete: if isExamenfunctionaris();
+        allow read, create: if request.auth != null;
+        // Only allow updating votes, not the whole document by anyone
+        allow update: if request.auth != null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes']);
     }
 
-    // Rules for 'status-check' collection
+    // Allow anyone to write to the status-check collection for health checks
     match /status-check/{checkId} {
-        allow read, write, delete: if isSignedIn();
+      allow read, write, delete: if true;
     }
   }
 }
