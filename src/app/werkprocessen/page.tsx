@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import {
   Accordion,
   AccordionContent,
@@ -24,7 +24,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
-import type { Werkproces, Kerntaak } from '@/lib/types';
+import type { Werkproces, Kerntaak, Criterium } from '@/lib/types';
 import { useFirestore, useUser, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
@@ -43,6 +43,61 @@ function WerkprocessenSkeleton() {
     )
 }
 
+function WerkprocessenLijst({ kerntaakId }: { kerntaakId: string }) {
+    const firestore = useFirestore();
+
+    const werkprocessenQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, `kerntaken/${kerntaakId}/werkprocessen`);
+    }, [firestore, kerntaakId]);
+
+    const { data: werkprocessen, isLoading } = useCollection<Werkproces>(werkprocessenQuery);
+
+    if (isLoading) {
+        return <p className="text-sm text-muted-foreground p-4">Werkprocessen laden...</p>;
+    }
+
+    if (!werkprocessen || werkprocessen.length === 0) {
+        return <p className="text-sm text-muted-foreground p-4">Geen werkprocessen gevonden voor deze kerntaak.</p>;
+    }
+    
+    const getWerkprocesDisplayName = (werkproces: Werkproces) => {
+      return `${werkproces.id} ${werkproces.naam}`;
+    };
+
+    return (
+        <ul className="space-y-4 pt-2">
+            {werkprocessen.map((werkproces) => (
+                <li
+                    key={werkproces.id}
+                    className="flex items-center justify-between rounded-md border bg-secondary/30 p-4"
+                >
+                    <div className="font-medium">{getWerkprocesDisplayName(werkproces)}</div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                                <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem disabled>
+                                Beoordelaars Toewijzen
+                            </DropdownMenuItem>
+                            <DropdownMenuItem disabled>
+                                Wijzigen
+                            </DropdownMenuItem>
+                            <DropdownMenuItem disabled className="text-destructive">
+                                Verwijderen
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+
 export default function WerkprocessenPage() {
   const { user } = useUser();
   const firestore = useFirestore();
@@ -58,34 +113,6 @@ export default function WerkprocessenPage() {
   }, [firestore]);
   
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
-
-
-  const getWerkprocesDisplayName = (werkproces: Werkproces) => {
-    return `${werkproces.id} ${werkproces.naam}`;
-  };
-
-  const handleEditClick = (werkproces: Werkproces) => {
-    setSelectedWerkproces(werkproces);
-    setIsEditDialogOpen(true);
-  };
-  
-  const handleSaveChanges = (updatedWerkproces: Werkproces) => {
-    // This will now require updating the mock data locally.
-    // This is a temporary solution for the prototype.
-    const kerntaakIndex = mockKerntaken.findIndex(kt => kt.werkprocessen.some(wp => wp.id === updatedWerkproces.id));
-    if (kerntaakIndex > -1) {
-        const werkprocesIndex = mockKerntaken[kerntaakIndex].werkprocessen.findIndex(wp => wp.id === updatedWerkproces.id);
-        if (werkprocesIndex > -1) {
-            mockKerntaken[kerntaakIndex].werkprocessen[werkprocesIndex] = updatedWerkproces;
-        }
-    }
-    
-    setIsEditDialogOpen(false);
-    toast({
-        title: "Wijziging Opgeslagen (Prototype)",
-        description: "De wijziging is lokaal opgeslagen en is zichtbaar na een refresh."
-    })
-  }
 
   const handleImport = async () => {
     if (!firestore || isImporting) return;
@@ -184,7 +211,7 @@ export default function WerkprocessenPage() {
                   {kerntaak.naam}
                 </AccordionTrigger>
                 <AccordionContent className="px-6 pb-6">
-                 <p className="text-sm text-muted-foreground p-4">Werkprocessen worden hier binnenkort weergegeven na een succesvolle import.</p>
+                  <WerkprocessenLijst kerntaakId={kerntaak.id} />
                 </AccordionContent>
               </div>
             </AccordionItem>
@@ -199,14 +226,14 @@ export default function WerkprocessenPage() {
             <DialogHeader>
                 <DialogTitle>Beoordelaars Toewijzen</DialogTitle>
                 <DialogDescription>
-                    Wijs beoordelaars toe aan het werkproces: <strong>{selectedWerkproces && getWerkprocesDisplayName(selectedWerkproces)}</strong>
+                    Wijs beoordelaars toe aan het werkproces: <strong>{selectedWerkproces && `${selectedWerkproces.id} ${selectedWerkproces.naam}`}</strong>
                 </DialogDescription>
             </DialogHeader>
             {selectedWerkproces && (
                 <WerkprocesEditForm
                     werkproces={selectedWerkproces}
                     alleBeoordelaars={mockBeoordelaars}
-                    onSave={handleSaveChanges}
+                    onSave={() => {}}
                     onCancel={() => setIsEditDialogOpen(false)}
                 />
             )}
