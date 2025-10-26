@@ -83,16 +83,6 @@ export default function StudentenPage() {
   
   const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(studentenQuery);
 
-  const beoordelingenQuery = useMemoFirebase(() => {
-    if(!firestore) return null;
-    // This is not efficient, but for the sake of calculating progress on this page,
-    // we fetch all beoordelingen. A better approach in a real app would be to
-    // have a top-level collection or denormalize progress onto the student document.
-    return collection(firestore, 'beoordelingen');
-  }, [firestore]);
-
-  const { data: allBeoordelingen } = useCollection<Beoordeling>(beoordelingenQuery)
-
   const handleAddStudent = async (data: Omit<Student, 'id'>) => {
     if (!firestore || !user) return;
     try {
@@ -180,21 +170,13 @@ export default function StudentenPage() {
 
   const studentsWithProgress = useMemo(() => {
     if (!studenten) return [];
-    // Use allBeoordelingen from Firestore if available, otherwise fallback to mock data for progress calculation
-    const beoordelingenSource = allBeoordelingen || mockBeoordelingen; 
+    // TODO: Re-implement progress calculation efficiently, e.g., by denormalizing progress on the student document.
+    // For now, progress is disabled to fix the permission error.
     return studenten.map(student => {
-      const studentBeoordelingen = beoordelingenSource.filter(
-        (b) => b.studentId === student.id
-      );
-      const progress =
-        studentBeoordelingen.length > 0
-          ? (studentBeoordelingen.filter((b) => b.eindcijfer >= 5.5).length /
-              studentBeoordelingen.length) *
-            100
-          : 0;
+      const progress = 0;
       return { ...student, progress, naam: `${student.voornaam} ${student.achternaam}` };
     });
-  }, [studenten, allBeoordelingen]);
+  }, [studenten]);
 
   const sortedStudents = useMemo(() => {
     let sortableItems = [...studentsWithProgress];
