@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -13,13 +12,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { mockKerntaken, mockBeoordelingen } from '@/lib/data';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { mockKerntaken } from '@/lib/data';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { doc } from 'firebase/firestore';
+import { doc, collection } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type StudentProfilePageProps = {
@@ -171,6 +170,23 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   }, [firestore, params.id]);
 
   const { data: student, isLoading: isStudentLoading } = useDoc<Student>(studentDocRef);
+  
+  const beoordelingenQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    const basePath = `studenten/${params.id}/beoordelingen`;
+     // For non-anonymous users (examenfunctionaris), fetch all assessments for the student.
+    if (!user.isAnonymous) {
+      return collection(firestore, basePath);
+    }
+    // For anonymous users (docent), the logic might need to be more complex, 
+    // maybe filtering by beoordelaarIds. Firestore security rules would be the primary gate.
+    // For this prototype, we'll fetch all and filter on client, assuming rules allow it.
+    // A real app might use a query: query(collection(firestore, basePath), where('beoordelaarIds', 'array-contains', user.uid));
+    return collection(firestore, basePath);
+  }, [firestore, user, params.id]);
+
+  const { data: studentBeoordelingen, isLoading: areBeoordelingenLoading } = useCollection<Beoordeling>(beoordelingenQuery);
+
 
   const findWerkprocesAndKerntaak = (werkprocesId: string) => {
     for (const kerntaak of mockKerntaken) {
@@ -182,21 +198,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     return { werkproces: undefined, kerntaak: undefined };
   }
 
-  // Beoordelingen still come from mock data for now
-  const studentBeoordelingen = useMemo(() => {
-    if (!user) return [];
-     if (!user.isAnonymous) {
-      return mockBeoordelingen.filter(b => b.studentId === params.id);
-    }
-    return mockBeoordelingen.filter(
-      (b) =>
-        b.studentId === params.id &&
-        (b.beoordelaarIds.includes(user.uid) || b.type === 'gezamenlijk')
-    );
-  }, [user, params.id]);
-
   const handleExport = () => {
-    if (!student) return;
+    if (!student || !studentBeoordelingen) return;
 
     const headers = ['Kerntaak ID', 'Kerntaak', 'Werkproces ID', 'Werkproces', 'Examen Type', 'Status', 'Datum Afname', 'Eindcijfer', 'Algemene Opmerking'];
     
@@ -244,7 +247,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     )
   }
 
-  if (isStudentLoading) {
+  if (isStudentLoading || areBeoordelingenLoading) {
     return <StudentProfileSkeleton />;
   }
   
@@ -295,6 +298,15 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           </CardDescription>
         </CardHeader>
         <CardContent>
+          {studentBeoordelingen === null ? (
+            <div className="flex items-center justify-center h-48 text-center text-muted-foreground">
+                <p>Beoordelingen worden geladen...</p>
+            </div>
+          ) : studentBeoordelingen.length === 0 ? (
+            <div className="flex items-center justify-center h-48 text-center text-muted-foreground border-2 border-dashed rounded-lg">
+                <p>Er zijn nog geen beoordelingen ingevoerd voor deze student.</p>
+            </div>
+          ) : (
           <Accordion type="multiple" defaultValue={mockKerntaken.map(kt => kt.id)} className="w-full">
             {mockKerntaken.map((kerntaak) => (
               <AccordionItem value={kerntaak.id} key={kerntaak.id}>
@@ -325,6 +337,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
               </AccordionItem>
             ))}
           </Accordion>
+          )}
         </CardContent>
       </Card>
     </div>

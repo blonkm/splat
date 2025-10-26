@@ -150,6 +150,21 @@
         "totalScore": {
           "type": "number",
           "description": "The total score that was given to the student for this assessment"
+        },
+        "status": {
+            "type": "string",
+            "enum": ["concept", "definitief", "ingevoerd"],
+            "description": "The status of the assessment."
+        },
+        "type": {
+            "type": "string",
+            "enum": ["individueel", "gezamenlijk"],
+            "description": "The type of assessment."
+        },
+        "examenType": {
+            "type": "string",
+            "enum": ["proefexamen", "examen", "herkansing"],
+            "description": "The type of exam."
         }
       },
       "required": [
@@ -157,7 +172,10 @@
         "studentId",
         "werkprocesId",
         "date",
-        "totalScore"
+        "totalScore",
+        "status",
+        "type",
+        "examenType"
       ]
     },
     "BeoordelingsResultaat": {
@@ -323,5 +341,3 @@
     "reasoning": "The Firestore structure is designed to manage core tasks (Kerntaak), work processes (Werkproces), assessment criteria (Beoordelingscriterium), students, assessments (Beoordeling), and assessment results (BeoordelingsResultaat). It uses hierarchical paths to represent relationships and denormalization where necessary to ensure authorization independence.  Specifically:\n\n*   **Kerntaak**: Top-level collection to store core tasks.\n*   **Werkproces**: Subcollection under each Kerntaak to store work processes related to that task. Includes the `kerntaakId` and an array of `beoordelaars`.\n*   **Beoordelingscriterium**: Subcollection under each Werkproces to store assessment criteria. Includes the `werkprocesId`.\n*   **Studenten**: Top-level collection to store student data.\n*   **Beoordeling**: Subcollection under each Student to store assessments.  Includes `studentId` and `werkprocesId`.\n*   **BeoordelingsResultaat**: Subcollection under each Beoordeling to store the results for each assessment criterion within the assessment. Includes `beoordelingId` and `beoordelingscriteriumId`.\n\n**Authorization Independence and QAPs**:  The design favors path-based ownership for `Beoordeling` and `BeoordelingsResultaat` entities (Strategy C). There is no need for `get()` calls to other documents during authorization, as the path itself establishes the relationship and ownership. Since all documents in a collection share the same security requirements, the structure supports secure `list` operations (QAPs) by filtering based on the implicit ownership defined by the path.  No membership maps or custom claims are needed, adhering to DBAC principles.\n\nThe structure uses structural segregation by using top-level collections for entities such as `Kerntaak` and `Student` and subcollections to represent `1:N` relationships such as `Kerntaak 1:N Werkproces` and `Werkproces 1:N Beoordelingscriterium`."
   }
 }
-
-    
