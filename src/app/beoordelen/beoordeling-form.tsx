@@ -28,24 +28,31 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { mockBeoordelaars } from '@/lib/data'; // Keep for beoordelaar info for now
-import type { Student, Werkproces, Kerntaak, Criterium, Beoordeling, ExamenType, CriteriumScore, Beoordelaar } from '@/lib/types';
+import type { Student, Werkproces, Kerntaak, Criterium, Beoordeling, ExamenType, Beoordelaar } from '@/lib/types';
 import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-import { collection, doc, query, where, getDocs, Timestamp, getDoc } from 'firebase/firestore';
+import { collection, doc, query, where, getDocs, Timestamp, onSnapshot } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { v4 as uuidv4 } from 'uuid'; // To generate unique IDs
 
+type CriteriumScore = {
+  score?: number;
+  opmerking?: string;
+};
+
 type Scores = { [criteriumId: string]: CriteriumScore };
 type Mode = 'eigen' | 'samen';
+
+type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string };
 
 // This is a temporary lookup to map a firebase user to a mock 'Beoordelaar'
 // In a real app, this would come from a 'users' collection in Firestore
@@ -80,38 +87,38 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   // Data fetching from Firestore
   const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(useMemoFirebase(() => firestore ? collection(firestore, 'studenten') : null, [firestore]));
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
-  const [allWerkprocessen, setAllWerkprocessen] = useState<Werkproces[]>([]);
+  const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithKerntaakId[]>([]);
   const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
 
   // Fetch all werkprocessen from all kerntaken
   useEffect(() => {
-    if (!firestore || !kerntaken) return;
+    if (!firestore || !kerntaken || kerntaken.length === 0) return;
     setIsLoadingWerkprocessen(true);
     const fetchAll = async () => {
-        const werkprocessenPromises = kerntaken.map(kt => getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`)));
-        const werkprocessenSnapshots = await Promise.all(werkprocessenPromises);
-        const allWps: Werkproces[] = [];
-        werkprocessenSnapshots.forEach(snapshot => {
-            snapshot.docs.forEach(doc => {
-                allWps.push({ id: doc.id, ...doc.data() } as Werkproces);
-            });
+        const werkprocessenPromises = kerntaken.map(async (kt) => {
+            const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+            return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id } as WerkprocesWithKerntaakId));
         });
+        const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+        const allWps: WerkprocesWithKerntaakId[] = werkprocessenArrays.flat();
         setAllWerkprocessen(allWps);
         setIsLoadingWerkprocessen(false);
     }
     fetchAll();
   }, [firestore, kerntaken]);
 
+  const selectedWerkproces: WerkprocesWithKerntaakId | undefined = useMemo(
+    () => allWerkprocessen.find((wp) => wp.id === selectedWerkprocesId),
+    [selectedWerkprocesId, allWerkprocessen]
+  );
+  
   // Fetch criteria for selected werkproces
   const criteriaQuery = useMemoFirebase(() => {
-    if (!firestore || !selectedWerkprocesId || !kerntaken) return null;
-    const kt = kerntaken.find(k => allWerkprocessen.find(wp => wp.id === selectedWerkprocesId));
-    if (!kt) return null;
-    const kerntaakId = kerntaken.find(k => allWerkprocessen.some(wp => wp.id === selectedWerkprocesId && k.werkprocessen?.includes(wp)))?.id
-    if(!kerntaakId) return null;
-    return collection(firestore, `kerntaken/${kerntaakId}/werkprocessen/${selectedWerkprocesId}/criteria`);
-  }, [firestore, selectedWerkprocesId, kerntaken, allWerkprocessen]);
-  const { data: criteria, isLoading: areCriteriaLoading } = useCollection<Criterium>(criteriaQuery);
+    if (!firestore || !selectedWerkproces) return null;
+    return collection(firestore, `kerntaken/${selectedWerkproces.kerntaakId}/werkprocessen/${selectedWerkproces.id}/criteria`);
+  }, [firestore, selectedWerkproces]);
+
+  const { data: werkprocesCriteria, isLoading: areCriteriaLoading } = useCollection<Criterium>(criteriaQuery);
 
   
   // Fetch existing beoordelingen
@@ -161,18 +168,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     () => studenten?.find((s) => s.id === selectedStudentId),
     [selectedStudentId, studenten]
   );
-
-  const selectedWerkproces: Werkproces | undefined = useMemo(
-    () => allWerkprocessen.find((wp) => wp.id === selectedWerkprocesId),
-    [selectedWerkprocesId, allWerkprocessen]
-  );
-
-   const werkprocesCriteria = useMemo(() => {
-    if(selectedWerkproces) {
-        return selectedWerkproces.criteria
-    }
-    return [];
-   }, [selectedWerkproces]);
   
   const handleSelectionChange = (key: 'studentId' | 'werkprocesId' | 'examenType', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -247,7 +242,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       return werkprocesCriteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
   }, [scores, werkprocesCriteria]);
   
-  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && werkprocesCriteria.length > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
+  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && (werkprocesCriteria?.length ?? 0) > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
@@ -377,7 +372,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                 {kerntaken?.map((kerntaak, index) => (
                   <SelectGroup key={kerntaak.id}>
                     <SelectLabel>{kerntaak.naam}</SelectLabel>
-                    {allWerkprocessen.filter(wp => kerntaak.werkprocessen?.some(w => w.id === wp.id)).map((wp) => (
+                    {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((wp) => (
                       <SelectItem key={wp.id} value={wp.id}>
                         {getWerkprocesDisplayName(wp)}
                       </SelectItem>
