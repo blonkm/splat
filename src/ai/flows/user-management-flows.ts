@@ -1,3 +1,4 @@
+
 'use server';
 
 import { adminAuth } from '../firebase';
@@ -21,7 +22,7 @@ const ListUsersOutputSchema = z.object({
         customClaims: z.record(z.any()).optional().nullable(),
     })),
 });
-export type ListUsersResult = z.infer<typeof ListUsersOutputSchema>;
+type ListUsersResult = z.infer<typeof ListUsersOutputSchema>;
 
 // Schema for setUserRole input
 const SetUserRoleInputSchema = z.object({
