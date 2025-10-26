@@ -26,9 +26,9 @@ import {
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
-import { useUser } from '@/firebase';
-import { mockStudenten, mockKerntaken, mockBeoordelingen, mockBeoordelaars } from '@/lib/data';
-import type { Student, Werkproces, Criterium, Beoordeling, ExamenType, CriteriumScore, Beoordelaar } from '@/lib/types';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { mockBeoordelaars } from '@/lib/data'; // Keep for beoordelaar info for now
+import type { Student, Werkproces, Kerntaak, Criterium, Beoordeling, ExamenType, CriteriumScore, Beoordelaar } from '@/lib/types';
 import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
@@ -40,7 +40,9 @@ import { Calendar } from "@/components/ui/calendar"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
-
+import { collection, doc, query, where, getDocs, Timestamp, getDoc } from 'firebase/firestore';
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { v4 as uuidv4 } from 'uuid'; // To generate unique IDs
 
 type Scores = { [criteriumId: string]: CriteriumScore };
 type Mode = 'eigen' | 'samen';
@@ -58,6 +60,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useUser();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
   const currentBeoordelaar = getBeoordelaarFromUser(user);
@@ -71,25 +74,66 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const [opmerking, setOpmerking] = useState('');
   const [afnameDatum, setAfnameDatum] = useState<Date>();
   
-  const individueleBeoordelingen = useMemo(() => {
-    if (!selectedStudentId || !selectedWerkprocesId || !selectedExamenType) return [];
-    return mockBeoordelingen.filter(
-      b => b.studentId === selectedStudentId && 
-           b.werkprocesId === selectedWerkprocesId && 
-           b.examenType === selectedExamenType &&
-           b.type === 'individueel'
-    );
-  }, [selectedStudentId, selectedWerkprocesId, selectedExamenType]);
+  const [individueleBeoordelingen, setIndividueleBeoordelingen] = useState<Beoordeling[]>([]);
+  const [gezamenlijkeBeoordeling, setGezamenlijkeBeoordeling] = useState<Beoordeling | undefined>();
 
-  const gezamenlijkeBeoordeling = useMemo(() => {
-     if (!selectedStudentId || !selectedWerkprocesId || !selectedExamenType) return undefined;
-    return mockBeoordelingen.find(
-      b => b.studentId === selectedStudentId && 
-           b.werkprocesId === selectedWerkprocesId && 
-           b.examenType === selectedExamenType &&
-           b.type === 'gezamenlijk'
-    );
-  }, [selectedStudentId, selectedWerkprocesId, selectedExamenType]);
+  // Data fetching from Firestore
+  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(useMemoFirebase(() => firestore ? collection(firestore, 'studenten') : null, [firestore]));
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
+  const [allWerkprocessen, setAllWerkprocessen] = useState<Werkproces[]>([]);
+  const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
+
+  // Fetch all werkprocessen from all kerntaken
+  useEffect(() => {
+    if (!firestore || !kerntaken) return;
+    setIsLoadingWerkprocessen(true);
+    const fetchAll = async () => {
+        const werkprocessenPromises = kerntaken.map(kt => getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`)));
+        const werkprocessenSnapshots = await Promise.all(werkprocessenPromises);
+        const allWps: Werkproces[] = [];
+        werkprocessenSnapshots.forEach(snapshot => {
+            snapshot.docs.forEach(doc => {
+                allWps.push({ id: doc.id, ...doc.data() } as Werkproces);
+            });
+        });
+        setAllWerkprocessen(allWps);
+        setIsLoadingWerkprocessen(false);
+    }
+    fetchAll();
+  }, [firestore, kerntaken]);
+
+  // Fetch criteria for selected werkproces
+  const criteriaQuery = useMemoFirebase(() => {
+    if (!firestore || !selectedWerkprocesId || !kerntaken) return null;
+    const kt = kerntaken.find(k => allWerkprocessen.find(wp => wp.id === selectedWerkprocesId));
+    if (!kt) return null;
+    const kerntaakId = kerntaken.find(k => allWerkprocessen.some(wp => wp.id === selectedWerkprocesId && k.werkprocessen?.includes(wp)))?.id
+    if(!kerntaakId) return null;
+    return collection(firestore, `kerntaken/${kerntaakId}/werkprocessen/${selectedWerkprocesId}/criteria`);
+  }, [firestore, selectedWerkprocesId, kerntaken, allWerkprocessen]);
+  const { data: criteria, isLoading: areCriteriaLoading } = useCollection<Criterium>(criteriaQuery);
+
+  
+  // Fetch existing beoordelingen
+  useEffect(() => {
+    if (!firestore || !selectedStudentId || !selectedWerkprocesId || !selectedExamenType) {
+        setIndividueleBeoordelingen([]);
+        setGezamenlijkeBeoordeling(undefined);
+        return;
+    };
+
+    const beoordelingenRef = collection(firestore, 'studenten', selectedStudentId, 'beoordelingen');
+    const q = query(beoordelingenRef, where('werkprocesId', '==', selectedWerkprocesId), where('examenType', '==', selectedExamenType));
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+        const allBeoordelingen = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling));
+        setIndividueleBeoordelingen(allBeoordelingen.filter(b => b.type === 'individueel'));
+        setGezamenlijkeBeoordeling(allBeoordelingen.find(b => b.type === 'gezamenlijk'));
+    });
+
+    return () => unsubscribe();
+  }, [firestore, selectedStudentId, selectedWerkprocesId, selectedExamenType]);
+
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
   
@@ -111,22 +155,24 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       setOpmerking('');
       setAfnameDatum(new Date());
     }
-  }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]); // Reset scores when selection changes
-
-  const allWerkprocessen = useMemo(
-    () => mockKerntaken.flatMap((kt) => kt.werkprocessen),
-    []
-  );
+  }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]);
 
   const selectedStudent: Student | undefined = useMemo(
-    () => mockStudenten.find((s) => s.id === selectedStudentId),
-    [selectedStudentId]
+    () => studenten?.find((s) => s.id === selectedStudentId),
+    [selectedStudentId, studenten]
   );
 
   const selectedWerkproces: Werkproces | undefined = useMemo(
     () => allWerkprocessen.find((wp) => wp.id === selectedWerkprocesId),
-    [selectedWerkprocesId]
+    [selectedWerkprocesId, allWerkprocessen]
   );
+
+   const werkprocesCriteria = useMemo(() => {
+    if(selectedWerkproces) {
+        return selectedWerkproces.criteria
+    }
+    return [];
+   }, [selectedWerkproces]);
   
   const handleSelectionChange = (key: 'studentId' | 'werkprocesId' | 'examenType', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -153,7 +199,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   
   const handlePasteScores = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     e.preventDefault();
-    if (!selectedWerkproces) return;
+    if (!werkprocesCriteria) return;
 
     const pastedText = e.clipboardData.getData('text');
     const pastedScores = pastedText.split(/[\s,;\t\n]+/).filter(s => s !== '').map(s => parseInt(s, 10));
@@ -161,7 +207,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     const newScores: Scores = { ...scores };
     let scoresApplied = 0;
 
-    selectedWerkproces.criteria.forEach((criterium, index) => {
+    werkprocesCriteria.forEach((criterium, index) => {
       if (index < pastedScores.length) {
         const score = pastedScores[index];
         if (!isNaN(score) && score >= 0 && score <= 3) {
@@ -186,33 +232,32 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   };
 
   const { totaalScore, maxScore, eindcijfer } = useMemo(() => {
-    if (!selectedWerkproces) {
+    if (!werkprocesCriteria) {
       return { totaalScore: 0, maxScore: 0, eindcijfer: 0 };
     }
-    const criteria = selectedWerkproces.criteria;
-    const maxScore = criteria.length * 3;
+    const maxScore = werkprocesCriteria.length * 3;
     const totaalScore = Object.values(scores).reduce((sum, val) => sum + (val.score || 0), 0);
-    const calculatedGrade =
-      maxScore > 0 ? (totaalScore / maxScore) * 9 + 1 : 1;
+    const calculatedGrade = maxScore > 0 ? (totaalScore / maxScore) * 9 + 1 : 1;
     const eindcijfer = Math.min(10, Math.max(1, calculatedGrade));
     return { totaalScore, maxScore, eindcijfer };
-  }, [scores, selectedWerkproces]);
+  }, [scores, werkprocesCriteria]);
 
   const areAllCriteriaScored = useMemo(() => {
-      if (!selectedWerkproces) return false;
-      return selectedWerkproces.criteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
-  }, [scores, selectedWerkproces]);
+      if (!werkprocesCriteria) return false;
+      return werkprocesCriteria.every(c => scores[c.id]?.score !== undefined && scores[c.id]?.score !== null);
+  }, [scores, werkprocesCriteria]);
   
-  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && selectedWerkproces.criteria.length > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
+  const canSubmit = selectedStudent && selectedWerkproces && selectedExamenType && werkprocesCriteria.length > 0 && areAllCriteriaScored && currentBeoordelaar && afnameDatum;
   const isFinalized = gezamenlijkeBeoordeling?.status === 'definitief' || gezamenlijkeBeoordeling?.status === 'ingevoerd';
 
   const handleSave = () => {
-    if (!canSubmit || !currentBeoordelaar) return;
+    if (!canSubmit || !currentBeoordelaar || !firestore) return;
     
     const beoordelaars = mode === 'eigen' ? [currentBeoordelaar.id] : individueleBeoordelingen.map(b => b.beoordelaarIds[0]);
+    const beoordelingId = existingBeoordeling?.id || uuidv4();
+    const beoordelingRef = doc(firestore, 'studenten', selectedStudentId!, 'beoordelingen', beoordelingId);
 
-    const newBeoordeling: Beoordeling = {
-        id: existingBeoordeling?.id || `B-${Date.now()}`,
+    const newBeoordeling: Omit<Beoordeling, 'id'> = {
         studentId: selectedStudentId!,
         werkprocesId: selectedWerkprocesId!,
         examenType: selectedExamenType!,
@@ -221,45 +266,36 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         totaalScore,
         maxScore,
         eindcijfer,
-        datum: new Date().toISOString(),
+        datum: Timestamp.now().toDate().toISOString(),
         afnameDatum: afnameDatum.toISOString(),
         type: mode,
         status: mode === 'eigen' ? 'concept' : 'definitief',
         opmerking,
     };
     
-    const index = mockBeoordelingen.findIndex(b => b.id === newBeoordeling.id);
-    if(index > -1) {
-        mockBeoordelingen[index] = newBeoordeling;
-    } else {
-        mockBeoordelingen.unshift(newBeoordeling);
-    }
+    setDocumentNonBlocking(beoordelingRef, newBeoordeling, { merge: true });
     
     toast({
         title: "Beoordeling Opgeslagen",
-        description: `De beoordeling voor ${selectedStudent?.voornaam} ${selectedStudent?.achternaam} is opgeslagen.`,
+        description: `De beoordeling voor ${selectedStudent?.voornaam} ${selectedStudent?.achternaam} is opgeslagen in de database.`,
     });
 
     router.push(`/studenten/${selectedStudentId}`);
   };
   
   const handleMarkAsEntered = () => {
-    if (!gezamenlijkeBeoordeling || currentBeoordelaar?.rol !== 'examenfunctionaris') return;
+    if (!gezamenlijkeBeoordeling || currentBeoordelaar?.rol !== 'examenfunctionaris' || !firestore) return;
     
-    const updatedBeoordeling: Beoordeling = {
-      ...gezamenlijkeBeoordeling,
-      status: 'ingevoerd'
-    };
+    const updatedBeoordeling = { status: 'ingevoerd' };
+    const beoordelingRef = doc(firestore, 'studenten', selectedStudentId!, 'beoordelingen', gezamenlijkeBeoordeling.id);
+
+    setDocumentNonBlocking(beoordelingRef, updatedBeoordeling, { merge: true });
     
-    const index = mockBeoordelingen.findIndex(b => b.id === updatedBeoordeling.id);
-    if (index > -1) {
-      mockBeoordelingen[index] = updatedBeoordeling;
-      toast({
+    toast({
         title: "Beoordeling Ingelogd",
         description: `De beoordeling is gemarkeerd als ingevoerd in het SPL-systeem.`,
-      });
-      router.push(`/studenten/${selectedStudentId}`);
-    }
+    });
+    router.push(`/studenten/${selectedStudentId}`);
   }
   
   const getWerkprocesDisplayName = (wp: Werkproces) => {
@@ -318,12 +354,12 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="lg:col-span-1">
           <Label htmlFor="student-select">Student</Label>
-          <Select value={selectedStudentId} onValueChange={(v) => handleSelectionChange('studentId', v)} disabled={isFinalized}>
+          <Select value={selectedStudentId} onValueChange={(v) => handleSelectionChange('studentId', v)} disabled={isFinalized || isStudentenLoading}>
             <SelectTrigger id="student-select">
               <SelectValue placeholder="Selecteer een student..." />
             </SelectTrigger>
             <SelectContent>
-              {mockStudenten.map((student) => (
+              {studenten?.map((student) => (
                 <SelectItem key={student.id} value={student.id}>
                   {student.voornaam} {student.achternaam}
                 </SelectItem>
@@ -333,20 +369,20 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         </div>
         <div className="lg:col-span-1">
           <Label htmlFor="werkproces-select">Werkproces</Label>
-          <Select value={selectedWerkprocesId} onValueChange={(v) => handleSelectionChange('werkprocesId', v)} disabled={!selectedStudentId || isFinalized}>
+          <Select value={selectedWerkprocesId} onValueChange={(v) => handleSelectionChange('werkprocesId', v)} disabled={!selectedStudentId || isFinalized || isKerntakenLoading || isLoadingWerkprocessen}>
             <SelectTrigger id="werkproces-select">
               <SelectValue placeholder="Selecteer een werkproces..." />
             </SelectTrigger>
             <SelectContent>
-                {mockKerntaken.map((kerntaak, index) => (
+                {kerntaken?.map((kerntaak, index) => (
                   <SelectGroup key={kerntaak.id}>
                     <SelectLabel>{kerntaak.naam}</SelectLabel>
-                    {kerntaak.werkprocessen.map((wp) => (
+                    {allWerkprocessen.filter(wp => kerntaak.werkprocessen?.some(w => w.id === wp.id)).map((wp) => (
                       <SelectItem key={wp.id} value={wp.id}>
                         {getWerkprocesDisplayName(wp)}
                       </SelectItem>
                     ))}
-                    {index < mockKerntaken.length - 1 && <SelectSeparator />}
+                    {index < (kerntaken?.length || 0) - 1 && <SelectSeparator />}
                   </SelectGroup>
                 ))}
             </SelectContent>
@@ -462,7 +498,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                 </Card>
             )}
 
-            {selectedWerkproces.criteria.map((criterium: Criterium, index: number) => (
+            {werkprocesCriteria?.map((criterium: Criterium, index: number) => (
               <Card key={criterium.id}>
                 <CardContent className="pt-6">
                  {mode === 'eigen' && (
@@ -670,3 +706,5 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
+
+    
