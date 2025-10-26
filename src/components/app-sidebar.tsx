@@ -13,6 +13,7 @@ import {
   FileText,
   MessageSquare,
   Info,
+  ServerCog,
 } from "lucide-react";
 
 import {
@@ -37,6 +38,7 @@ const menuItems = [
 
 const secondaryMenuItems = [
     { href: "/info", label: "Info", icon: Info },
+    { href: "/status", label: "Status", icon: ServerCog },
     { href: "/instellingen", label: "Instellingen", icon: Settings },
 ]
 
@@ -44,7 +46,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const isActive = (href: string) => {
     // Special case for some paths to match their sub-paths
-    if (["/beoordelen", "/feedback", "/studenten"].includes(href)) {
+    if (["/beoordelen", "/feedback", "/studenten", "/status"].includes(href)) {
       return pathname.startsWith(href);
     }
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
