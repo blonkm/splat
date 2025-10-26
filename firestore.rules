@@ -1,103 +1,28 @@
-/**
- * @fileoverview Firestore Security Rules for the learning program application.
- *
- * Core Philosophy:
- * This ruleset is in prototyping mode and enforces no restrictions.
- *
- * Data Structure:
- * The database contains the following top-level collections:
- * - /kerntaken/{kerntaakId}
- * - /studenten/{studentId}
- *
- * It also uses subcollections to represent relationships:
- * - /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}
- * - /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}
- * - /studenten/{studentId}/beoordelingen/{beoordelingId}
- * - /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}
- *
- * Key Security Decisions:
- * - No restrictions are enforced.
- *
- * Denormalization for Authorization:
- * - Path-based authorization is used for Beoordeling and BeoordelingsResultaat.
- *
- * Structural Segregation:
- * - Top-level collections are used for Kerntaak and Student, while subcollections represent 1:N relationships.
- */
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Standard Users should be able to read all non-sensitive data
+    // match /{document=**} {
+    //   allow read: if request.auth != null;
+    // }
 
-    /**
-     * @description Allows read and write access to all kerntaken.
-     * @path /kerntaken/{kerntaakId}
-     * @allow (get, list, create, update, delete) Any authenticated user can perform any operation.
-     * @deny None.
-     * @principle No restrictions.
-     */
-    match /kerntaken/{kerntaakId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
-    }
-
-    /**
-     * @description Allows read and write access to all werkprocessen under a kerntaak.
-     * @path /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}
-     * @allow (get, list, create, update, delete) Any authenticated user can perform any operation.
-     * @deny None.
-     * @principle No restrictions.
-     */
-    match /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
-    }
-
-    /**
-     * @description Allows read and write access to all beoordelingscriteria under a werkproces.
-     * @path /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId}
-     * @allow (get, list, create, update, delete) Any authenticated user can perform any operation.
-     * @deny None.
-     * @principle No restrictions.
-     */
-    match /kerntaken/{kerntaakId}/werkprocessen/{werkprocesId}/beoordelingscriteria/{beoordelingscriteriumId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
-    }
-
-    /**
-     * @description Allows read and write access to all student documents.
-     * @path /studenten/{studentId}
-     * @allow (get, list, create, update, delete) Any authenticated user can perform any operation.
-     * @deny None.
-     * @principle No restrictions.
-     */
+    // Studenten collection can be read by any authenticated user, but only created/updated/deleted by admins (not yet defined)
+    // For now, we allow any authenticated user to do anything.
     match /studenten/{studentId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+      allow read, write: if request.auth != null;
     }
 
-    /**
-     * @description Allows read and write access to all beoordelingen under a student.
-     * @path /studenten/{studentId}/beoordelingen/{beoordelingId}
-     * @allow (get, list, create, update, delete) Any authenticated user can perform any operation.
-     * @deny None.
-     * @principle No restrictions.
-     */
-    match /studenten/{studentId}/beoordelingen/{beoordelingId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+    match /studenten/{studentId}/{document=**} {
+       allow read, write: if request.auth != null;
     }
 
-    /**
-     * @description Allows read and write access to all beoordelingsresultaten under a beoordeling.
-     * @path /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId}
-     * @allow (get, list, create, update, delete) Any authenticated user can perform any operation.
-     * @deny None.
-     * @principle No restrictions.
-     */
-    match /studenten/{studentId}/beoordelingen/{beoordelingId}/beoordelingsresultaten/{beoordelingsResultaatId} {
-      allow get, list: if true;
-      allow create, update, delete: if true;
+    // Kerntaken and subcollections are readable by any authenticated user
+    match /kerntaken/{kerntaakId}/{document=**} {
+      allow read, write: if request.auth != null;
+    }
+     match /kerntaken/{kerntaakId} {
+      allow read, write: if request.auth != null;
     }
   }
 }
