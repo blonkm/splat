@@ -194,7 +194,7 @@ export default function StudentenPage() {
     if (!studenten) return [];
     return studenten.map(student => {
       const progress = 0;
-      return { ...student, progress, naam: `${student.voornaam} ${student.achternaam}` };
+      return { ...student, id: student.id, progress, naam: `${student.voornaam} ${student.achternaam}` };
     });
   }, [studenten]);
 
@@ -372,5 +372,3 @@ export default function StudentenPage() {
     </>
   );
 }
-
-    
