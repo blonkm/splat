@@ -9,22 +9,27 @@ const getFirebaseAdminApp = (): App => {
         return apps[0]!;
     }
     
-    // In a real deployed environment (like Cloud Run), service account credentials
-    // would be automatically discovered. For local development, you need to
-    // point to a service account JSON file.
+    // In een echte productieomgeving (zoals Cloud Run) worden service account credentials
+    // automatisch gevonden. Voor lokale ontwikkeling moet u verwijzen naar een
+    // service account JSON-bestand via een omgevingsvariabele.
     if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
        try {
+        // Probeer eerst te initialiseren met de expliciete credential.
+        // Dit is de meest betrouwbare methode voor lokale ontwikkeling.
         return initializeApp({
           credential: cert(process.env.GOOGLE_APPLICATION_CREDENTIALS)
         });
        } catch (e) {
-         console.error('Could not initialize Firebase Admin SDK with GOOGLE_APPLICATION_CREDENTIALS.', e);
-         // Fall through to default initialization
+         console.error('Kon de Firebase Admin SDK niet initialiseren met GOOGLE_APPLICATION_CREDENTIALS.', e);
+         // Als dit mislukt, val dan door naar de standaard initialisatie.
+         // Dit kan werken in omgevingen waar Application Default Credentials (ADC)
+         // op een andere manier zijn geconfigureerd (bijv. via `gcloud auth application-default login`).
        }
     }
 
-    // Fallback for environments where ADC is set up without the explicit env var
-    // or if the GOOGLE_APPLICATION_CREDENTIALS var is set but invalid.
+    // Fallback voor omgevingen waar ADC is ingesteld zonder de expliciete env-variabele,
+    // of als de GOOGLE_APPLICATION_CREDENTIALS variabele is ingesteld maar ongeldig is.
+    // Dit zal de fout veroorzaken die u ziet als er geen credentials worden gevonden.
     return initializeApp();
 };
 
