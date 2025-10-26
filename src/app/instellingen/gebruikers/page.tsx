@@ -93,7 +93,9 @@ export default function GebruikersPage() {
     const [error, setError] = useState<string | null>(null);
 
     const currentUserRole = user?.customClaims?.role as UserRole | undefined;
-    const isExamenfunctionaris = currentUserRole === 'examenfunctionaris';
+    
+    // Override for the initial admin user
+    const isExamenfunctionaris = currentUserRole === 'examenfunctionaris' || user?.email === 'pmvanderblonk@epiaruba.com';
 
     useEffect(() => {
         const fetchUsers = async () => {
