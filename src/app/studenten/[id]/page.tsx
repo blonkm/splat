@@ -163,17 +163,18 @@ function StudentProfileSkeleton() {
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
   const { user } = useUser();
   const firestore = useFirestore();
+  const studentId = params.id;
   
   const studentDocRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return doc(firestore, `studenten/${params.id}`);
-  }, [firestore, params.id]);
+    if (!firestore || !studentId) return null;
+    return doc(firestore, `studenten/${studentId}`);
+  }, [firestore, studentId]);
 
   const { data: student, isLoading: isStudentLoading } = useDoc<Student>(studentDocRef);
   
   const beoordelingenQuery = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    const basePath = `studenten/${params.id}/beoordelingen`;
+    if (!firestore || !user || !studentId) return null;
+    const basePath = `studenten/${studentId}/beoordelingen`;
      // For non-anonymous users (examenfunctionaris), fetch all assessments for the student.
     if (!user.isAnonymous) {
       return collection(firestore, basePath);
@@ -183,7 +184,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     // For this prototype, we'll fetch all and filter on client, assuming rules allow it.
     // A real app might use a query: query(collection(firestore, basePath), where('beoordelaarIds', 'array-contains', user.uid));
     return collection(firestore, basePath);
-  }, [firestore, user, params.id]);
+  }, [firestore, user, studentId]);
 
   const { data: studentBeoordelingen, isLoading: areBeoordelingenLoading } = useCollection<Beoordeling>(beoordelingenQuery);
 
