@@ -30,9 +30,8 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { mockBeoordelingen, mockStudenten } from '@/lib/data';
-import { Student, Beoordeling } from '@/lib/types';
-import { collection, writeBatch, doc } from 'firebase/firestore';
+import { Student } from '@/lib/types';
+import { collection } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -70,8 +69,6 @@ function StudentenTableSkeleton() {
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isImportingStudents, setIsImportingStudents] = useState(false);
-  const [isImportingBeoordelingen, setIsImportingBeoordelingen] = useState(false);
   const firestore = useFirestore();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
@@ -103,70 +100,6 @@ export default function StudentenPage() {
        });
     }
   };
-
-  const handleImportStudents = async () => {
-    if (!firestore || isImportingStudents) return;
-    setIsImportingStudents(true);
-
-    try {
-      const batch = writeBatch(firestore);
-      const studentenCollectionRef = collection(firestore, 'studenten');
-
-      mockStudenten.forEach(student => {
-        const { id, ...studentData } = student;
-        const studentRef = doc(studentenCollectionRef, id);
-        batch.set(studentRef, studentData);
-      });
-
-      await batch.commit();
-
-      toast({
-        title: 'Import Studenten Succesvol',
-        description: `${mockStudenten.length} studenten zijn geïmporteerd.`,
-      });
-    } catch (error) {
-        console.error("Fout bij importeren studenten:", error);
-        toast({
-            variant: "destructive",
-            title: "Import Studenten Mislukt",
-            description: "De studenten konden niet worden geïmporteerd."
-        })
-    } finally {
-      setIsImportingStudents(false);
-    }
-  };
-  
-  const handleImportBeoordelingen = async () => {
-    if (!firestore || isImportingBeoordelingen) return;
-    setIsImportingBeoordelingen(true);
-
-    try {
-        const batch = writeBatch(firestore);
-        
-        mockBeoordelingen.forEach(beoordeling => {
-            const { id, studentId, ...beoordelingData } = beoordeling;
-            const beoordelingRef = doc(firestore, 'studenten', studentId, 'beoordelingen', id);
-            batch.set(beoordelingRef, beoordelingData);
-        });
-
-        await batch.commit();
-
-        toast({
-            title: 'Import Beoordelingen Succesvol',
-            description: `${mockBeoordelingen.length} beoordelingen zijn geïmporteerd.`
-        });
-    } catch (error) {
-        console.error("Fout bij importeren beoordelingen:", error);
-        toast({
-            variant: "destructive",
-            title: "Import Beoordelingen Mislukt",
-            description: "De beoordelingen konden niet worden geïmporteerd."
-        });
-    } finally {
-        setIsImportingBeoordelingen(false);
-    }
-  }
-
 
   const studentsWithProgress = useMemo(() => {
     if (!studenten) return [];
@@ -226,7 +159,6 @@ export default function StudentenPage() {
   };
   
   const isLoading = isUserLoading || isStudentenLoading;
-  const isExamenfunctionaris = user && !user.isAnonymous;
 
   if (!user && !isUserLoading) {
     return (
@@ -257,22 +189,6 @@ export default function StudentenPage() {
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
-           {isExamenfunctionaris && (
-            <>
-              <Button size="sm" className="h-8 gap-1" onClick={handleImportStudents} disabled={isImportingStudents}>
-                <Upload className="h-3.5 w-3.5" />
-                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                  {isImportingStudents ? 'Bezig...' : 'Importeer Studenten'}
-                </span>
-              </Button>
-               <Button size="sm" className="h-8 gap-1" onClick={handleImportBeoordelingen} disabled={isImportingBeoordelingen}>
-                <ClipboardCheck className="h-3.5 w-3.5" />
-                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                  {isImportingBeoordelingen ? 'Bezig...' : 'Importeer Beoordelingen'}
-                </span>
-              </Button>
-            </>
-          )}
           <Button size="sm" className="h-8 gap-1" onClick={() => setIsFormOpen(true)}>
             <PlusCircle className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">

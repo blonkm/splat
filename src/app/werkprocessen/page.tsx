@@ -23,14 +23,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
+import { mockBeoordelaars } from '@/lib/data';
 import type { Werkproces, Kerntaak, Beoordelaar } from '@/lib/types';
 import { useFirestore, useUser, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent } from '@/components/ui/card';
-import { collection, doc, writeBatch, setDoc } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -132,7 +132,6 @@ export default function WerkprocessenPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const [isImporting, setIsImporting] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [selectedWerkproces, setSelectedWerkproces] = useState<Werkproces | null>(null);
 
@@ -149,16 +148,30 @@ export default function WerkprocessenPage() {
   }
 
   const handleSaveChanges = (updatedWerkproces: Werkproces) => {
-    if (!firestore || !selectedWerkproces?.id) return;
+    if (!firestore || !selectedWerkproces?.id || !kerntaken) return;
     
     // Find kerntaakId first
-    const kerntaak = kerntaken?.find(kt => mockKerntaken.find(mkt => mkt.id === kt.id)?.werkprocessen.some(wp => wp.id === selectedWerkproces.id));
-    if (!kerntaak) {
+    let kerntaakId: string | undefined;
+    for (const kt of kerntaken) {
+        // This is inefficient. Ideally, the werkproces would have a kerntaakId field.
+        // For now, we simulate finding it. This is a temporary solution.
+        // In a real app, this lookup might be different.
+        // Let's assume we can find it somehow for the prototype.
+        // The mockKerntaken logic was doing this, so we replicate:
+        const { mockKerntaken } = require('@/lib/data');
+        const mkt = mockKerntaken.find((m: any) => m.id === kt.id);
+        if (mkt && mkt.werkprocessen.some((wp: any) => wp.id === selectedWerkproces.id)) {
+            kerntaakId = kt.id;
+            break;
+        }
+    }
+
+    if (!kerntaakId) {
         toast({ variant: "destructive", title: "Fout", description: "Kon kerntaak niet vinden."})
         return;
     }
 
-    const werkprocesRef = doc(firestore, 'kerntaken', kerntaak.id, 'werkprocessen', selectedWerkproces.id);
+    const werkprocesRef = doc(firestore, 'kerntaken', kerntaakId, 'werkprocessen', selectedWerkproces.id);
     updateDocumentNonBlocking(werkprocesRef, { beoordelaars: updatedWerkproces.beoordelaars });
 
     toast({
@@ -168,47 +181,6 @@ export default function WerkprocessenPage() {
     setIsEditDialogOpen(false);
     setSelectedWerkproces(null);
   };
-
-  const handleImport = async () => {
-    if (!firestore || isImporting) return;
-    setIsImporting(true);
-
-    const batch = writeBatch(firestore);
-
-    mockKerntaken.forEach(kerntaak => {
-        const { werkprocessen, ...kerntaakData } = kerntaak;
-        const kerntaakRef = doc(firestore, 'kerntaken', kerntaak.id);
-        batch.set(kerntaakRef, kerntaakData);
-
-        werkprocessen.forEach(werkproces => {
-            const werkprocesRef = doc(kerntaakRef, 'werkprocessen', werkproces.id);
-            // Destructure criteria, but keep the rest, including 'beoordelaars'
-            const { criteria, ...werkprocesData } = werkproces;
-            batch.set(werkprocesRef, werkprocesData);
-            
-            criteria.forEach(criterium => {
-                const criteriumRef = doc(werkprocesRef, 'criteria', criterium.id);
-                batch.set(criteriumRef, criterium);
-            });
-        });
-    });
-
-    batch.commit().then(() => {
-        toast({
-            title: 'Import Succesvol',
-            description: `${mockKerntaken.length} kerntaken en hun werkprocessen zijn geïmporteerd.`,
-        });
-        setIsImporting(false);
-    }).catch(error => {
-        const contextualError = new FirestorePermissionError({
-          operation: 'write',
-          path: 'batch operation: kerntaken import', 
-          requestResourceData: { note: 'Batch import of kerntaken and werkprocessen' },
-        });
-        errorEmitter.emit('permission-error', contextualError);
-        setIsImporting(false);
-    });
-  }
   
   const isExamenfunctionaris = user && !user.isAnonymous;
 
@@ -221,14 +193,6 @@ export default function WerkprocessenPage() {
           Werkprocessen Beheer
         </h1>
         <div className="ml-auto flex items-center gap-2">
-            {isExamenfunctionaris && (
-                <Button size="sm" className="h-8 gap-1" onClick={handleImport} disabled={isImporting}>
-                <Upload className="h-3.5 w-3.5" />
-                <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-                    {isImporting ? 'Importeren...' : 'Importeer Kerntaken'}
-                </span>
-                </Button>
-            )}
             {isExamenfunctionaris && (
                 <Button disabled>
                     <PlusCircle className="mr-2 h-4 w-4" /> Nieuwe Kerntaak
@@ -245,7 +209,6 @@ export default function WerkprocessenPage() {
                 <div>
                     <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
                     <p className="mt-4">Geen kerntaken gevonden in de database.</p>
-                    {isExamenfunctionaris && <p>Klik op "Importeer Kerntaken" om de standaard data te laden.</p>}
                 </div>
             </CardContent>
           </Card>
