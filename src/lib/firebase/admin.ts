@@ -18,7 +18,6 @@ export function getFirebaseAdminApp() {
   if (fs.existsSync(keyFilePath)) {
     // If the file exists, initialize the app with the service account credential.
     const serviceAccount = JSON.parse(fs.readFileSync(keyFilePath, 'utf8'));
-    console.log(`Firebase Admin: Initializing with service account: ${serviceAccount.client_email}`);
     
     try {
       admin.initializeApp({
