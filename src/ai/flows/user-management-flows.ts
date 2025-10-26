@@ -11,7 +11,7 @@ import { z } from 'zod';
  */
 
 // Schema for listUsers output
-export const ListUsersOutputSchema = z.object({
+const ListUsersOutputSchema = z.object({
     users: z.array(z.object({
         uid: z.string(),
         email: z.string().optional().nullable(),
@@ -24,17 +24,17 @@ export const ListUsersOutputSchema = z.object({
 export type ListUsersResult = z.infer<typeof ListUsersOutputSchema>;
 
 // Schema for setUserRole input
-export const SetUserRoleInputSchema = z.object({
+const SetUserRoleInputSchema = z.object({
     uid: z.string().describe('The UID of the user to modify.'),
     role: z.enum(['docent', 'examenfunctionaris']).describe('The role to assign to the user.'),
 });
-export type SetUserRoleInput = z.infer<typeof SetUserRoleInputSchema>;
+type SetUserRoleInput = z.infer<typeof SetUserRoleInputSchema>;
 
-export const SetUserRoleOutputSchema = z.object({
+const SetUserRoleOutputSchema = z.object({
     status: z.string(),
     message: z.string().optional(),
 });
-export type SetUserRoleResult = z.infer<typeof SetUserRoleOutputSchema>;
+type SetUserRoleResult = z.infer<typeof SetUserRoleOutputSchema>;
 
 
 /**
