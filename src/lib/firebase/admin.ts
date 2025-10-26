@@ -17,18 +17,24 @@ export function getFirebaseAdminApp() {
   // Check if the service account key file exists.
   if (fs.existsSync(keyFilePath)) {
     // If the file exists, initialize the app with the service account credential.
-    console.log('Firebase Admin: Initializing with service-account-key.json...');
     const serviceAccount = JSON.parse(fs.readFileSync(keyFilePath, 'utf8'));
+    console.log(`Firebase Admin: Initializing with service account: ${serviceAccount.client_email}`);
     
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-    });
+    try {
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+      });
+    } catch (error: any) {
+      console.error('Firebase Admin: Error initializing with service account credentials:', error.message);
+      // Fallback in case of cert error, though unlikely if file is valid.
+      admin.initializeApp();
+    }
 
   } else {
     // If the file does not exist, try to initialize without explicit credentials.
     // This is the standard practice for environments like Firebase App Hosting and Cloud Functions,
     // where credentials are automatically provided by the environment (Application Default Credentials).
-    console.log('Firebase Admin: service-account-key.json not found. Initializing with default credentials...');
+    console.log('Firebase Admin: service-account-key.json not found. Attempting to initialize with default credentials...');
     admin.initializeApp();
   }
 
