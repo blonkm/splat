@@ -1,9 +1,8 @@
-
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ArrowUpDown, Upload, LogIn, ClipboardCheck, Download, MailCheck } from 'lucide-react';
+import { PlusCircle, ArrowUpDown, Upload, LogIn, Download, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -193,7 +192,8 @@ export default function StudentenPage() {
   const studentsWithProgress = useMemo(() => {
     if (!studenten) return [];
     return studenten.map(student => {
-      const progress = 0;
+      // TODO: Replace this with a real progress calculation based on live data
+      const progress = 0; 
       return { ...student, id: student.id, progress, naam: `${student.voornaam} ${student.achternaam}` };
     });
   }, [studenten]);

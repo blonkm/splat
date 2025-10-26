@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -27,13 +26,18 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { mockStudenten, mockKerntaken, mockBeoordelingen } from '@/lib/data';
-import type { Kerntaak, Beoordeling, Werkproces } from '@/lib/types';
-import { Users, ClipboardCheck, GraduationCap, FileWarning, CheckCircle, Edit, LogIn } from 'lucide-react';
-import { useUser } from '@/firebase';
-import { useMemo } from 'react';
+import {
+  Users,
+  ClipboardCheck,
+  GraduationCap,
+  CheckCircle,
+  Edit,
+} from 'lucide-react';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useMemo, useState, useEffect } from 'react';
 import Image from 'next/image';
-import { Button } from '@/components/ui/button';
+import { Kerntaak, Beoordeling, Werkproces, Student } from '@/lib/types';
+import { collection, collectionGroup, getDocs, query, where } from 'firebase/firestore';
 
 const getGradeColor = (grade: number) => {
   if (grade < 5.5) return 'destructive';
@@ -54,33 +58,69 @@ const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
   }
 }
 
-const chartData = mockKerntaken.map((kerntaak: Kerntaak) => ({
-  name: kerntaak.naam,
-  'Voldoendes': Math.floor(Math.random() * 15) + 5,
-  'Onvoldoendes': Math.floor(Math.random() * 5),
-}));
+type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string; kerntaakNaam: string };
 
 function LoggedInDashboard() {
   const { user } = useUser();
+  const firestore = useFirestore();
+
+  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(
+    useMemoFirebase(() => firestore ? collection(firestore, 'studenten') : null, [firestore])
+  );
+
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(
+    useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore])
+  );
   
+  const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithKerntaakId[]>([]);
+  const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
+
+  useEffect(() => {
+    if (!firestore || !kerntaken || kerntaken.length === 0) return;
+    setIsLoadingWerkprocessen(true);
+    const fetchAll = async () => {
+        const werkprocessenPromises = kerntaken.map(async (kt) => {
+            const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+            return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithKerntaakId));
+        });
+        const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+        setAllWerkprocessen(werkprocessenArrays.flat());
+        setIsLoadingWerkprocessen(false);
+    }
+    fetchAll();
+  }, [firestore, kerntaken]);
+
+  const [allBeoordelingen, setAllBeoordelingen] = useState<Beoordeling[]>([]);
+  const [isLoadingBeoordelingen, setIsLoadingBeoordelingen] = useState(false);
+
+  useEffect(() => {
+    if (!firestore || !studenten || studenten.length === 0) return;
+    setIsLoadingBeoordelingen(true);
+    const fetchBeoordelingen = async () => {
+        const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
+        const snapshots = await Promise.all(beoordelingenPromises);
+        const all = snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
+        setAllBeoordelingen(all);
+        setIsLoadingBeoordelingen(false);
+    }
+    fetchBeoordelingen();
+  }, [firestore, studenten]);
+  
+  const { conceptCount, definitiefCount, ingevoerdCount } = useMemo(() => {
+    return {
+      conceptCount: allBeoordelingen.filter(b => b.status === 'concept').length,
+      definitiefCount: allBeoordelingen.filter(b => b.status === 'definitief').length,
+      ingevoerdCount: allBeoordelingen.filter(b => b.status === 'ingevoerd').length,
+    }
+  }, [allBeoordelingen]);
+
   const filteredBeoordelingen = useMemo(() => {
     if (!user) return [];
-    // TODO: This should be adapted for real roles. For now, we simulate examenfunctionaris if user is not anonymous
     if (!user.isAnonymous) {
-      return mockBeoordelingen;
+      return allBeoordelingen;
     }
-    // This logic needs a way to map anonymous user to a 'beoordelaar'
-    return mockBeoordelingen.filter(b => b.beoordelaarIds.includes(user.uid));
-  }, [user]);
-
-  const { conceptCount, definitiefCount, ingevoerdCount } = useMemo(() => {
-    const allAssessments = mockBeoordelingen;
-    return {
-      conceptCount: allAssessments.filter(b => b.status === 'concept').length,
-      definitiefCount: allAssessments.filter(b => b.status === 'definitief').length,
-      ingevoerdCount: allAssessments.filter(b => b.status === 'ingevoerd').length,
-    }
-  }, []);
+    return allBeoordelingen.filter(b => b.beoordelaarIds.includes(user.uid));
+  }, [user, allBeoordelingen]);
 
 
   const averageGrade = (
@@ -93,15 +133,29 @@ function LoggedInDashboard() {
   }
 
   const findWerkprocesAndKerntaak = (werkprocesId: string) => {
-    for (const kerntaak of mockKerntaken) {
-        const werkproces = kerntaak.werkprocessen.find(wp => wp.id === werkprocesId);
-        if (werkproces) {
-            return { werkproces, kerntaak };
-        }
-    }
-    return { werkproces: undefined, kerntaak: undefined };
+    const werkproces = allWerkprocessen.find(wp => wp.id === werkprocesId);
+    return { werkproces, kerntaak: werkproces ? { id: werkproces.kerntaakId, naam: werkproces.kerntaakNaam } as Kerntaak : undefined };
   }
 
+  const chartData = useMemo(() => {
+    if (!kerntaken || !allBeoordelingen) return [];
+    
+    return kerntaken.map(kerntaak => {
+        const werkprocessenInKerntaak = allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id);
+        const werkprocesIds = werkprocessenInKerntaak.map(wp => wp.id);
+        
+        const beoordelingenForKerntaak = allBeoordelingen.filter(b => werkprocesIds.includes(b.werkprocesId));
+        
+        const voldoendes = beoordelingenForKerntaak.filter(b => b.eindcijfer >= 5.5).length;
+        const onvoldoendes = beoordelingenForKerntaak.filter(b => b.eindcijfer < 5.5).length;
+
+        return {
+            name: kerntaak.naam,
+            'Voldoendes': voldoendes,
+            'Onvoldoendes': onvoldoendes,
+        };
+    });
+  }, [kerntaken, allWerkprocessen, allBeoordelingen]);
 
   return (
      <div className="grid flex-1 items-start gap-4 md:gap-8">
@@ -115,11 +169,8 @@ function LoggedInDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {mockStudenten.length}
+              {isStudentenLoading ? '...' : studenten?.length ?? 0}
             </div>
-            <p className="text-xs text-muted-foreground">
-              +2 nieuwe studenten deze maand
-            </p>
           </CardContent>
         </Card>
         <Card>
@@ -129,7 +180,7 @@ function LoggedInDashboard() {
           </CardHeader>
           <CardContent>
              <div className="text-2xl font-bold font-headline">
-              {definitiefCount + ingevoerdCount} / {mockBeoordelingen.length}
+              {isLoadingBeoordelingen ? '...' : `${definitiefCount + ingevoerdCount} / ${allBeoordelingen.length}`}
             </div>
             <div className="text-xs text-muted-foreground space-y-1 mt-1">
                 <div className="flex items-center gap-2"><Edit className="h-3 w-3"/><span>{conceptCount} in concept</span></div>
@@ -174,9 +225,10 @@ function LoggedInDashboard() {
               </TableHeader>
               <TableBody>
                 {filteredBeoordelingen
+                  .sort((a, b) => new Date(b.datum).getTime() - new Date(a.datum).getTime())
                   .slice(0, 5)
                   .map((beoordeling) => {
-                    const student = mockStudenten.find(
+                    const student = studenten?.find(
                       (s) => s.id === beoordeling.studentId
                     );
                     const { werkproces } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);

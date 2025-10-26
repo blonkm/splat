@@ -1,9 +1,9 @@
 'use client';
 
-import { use } from 'react';
+import { use, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Loader2 } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -19,13 +19,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { mockKerntaken, mockBeoordelaars } from '@/lib/data';
+import { mockBeoordelaars } from '@/lib/data';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
 import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { doc, collection } from 'firebase/firestore';
+import { doc, collection, getDocs } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type StudentProfilePageProps = {
@@ -167,6 +167,9 @@ function StudentProfileSkeleton() {
     );
 }
 
+type WerkprocesWithDetails = Werkproces & { kerntaakId: string; kerntaakNaam: string };
+type CriteriumWithWerkproces = Criterium & { werkprocesId: string };
+
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
   const { user } = useUser();
   const firestore = useFirestore();
@@ -183,25 +186,43 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   
   const beoordelingenQuery = useMemoFirebase(() => {
     if (!firestore || !user || !studentId) return null;
-    const basePath = `studenten/${studentId}/beoordelingen`;
-    if (!user.isAnonymous) {
-      return collection(firestore, basePath);
-    }
-    return collection(firestore, basePath);
+    return collection(firestore, `studenten/${studentId}/beoordelingen`);
   }, [firestore, user, studentId]);
 
   const { data: studentBeoordelingen, isLoading: areBeoordelingenLoading } = useCollection<Beoordeling>(beoordelingenQuery);
 
+  const { data: kerntaken, isLoading: areKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
 
-  const findWerkprocesAndKerntaak = (werkprocesId: string): { werkproces?: Werkproces, kerntaak?: Kerntaak, criteria?: Criterium[] } => {
-    for (const kerntaak of mockKerntaken) {
-        const werkproces = kerntaak.werkprocessen.find(wp => wp.id === werkprocesId);
-        if (werkproces) {
-            return { werkproces, kerntaak, criteria: werkproces.criteria };
-        }
+  const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithDetails[]>([]);
+  const [allCriteria, setAllCriteria] = useState<CriteriumWithWerkproces[]>([]);
+  const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(false);
+
+  useEffect(() => {
+    if (!firestore || !kerntaken) return;
+    
+    setIsLoadingSubcollections(true);
+    const fetchSubcollections = async () => {
+      const werkprocessenPromises = kerntaken.map(async (kt) => {
+        const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+        return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithDetails));
+      });
+      const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+      const fetchedWPs = werkprocessenArrays.flat();
+      setAllWerkprocessen(fetchedWPs);
+
+      const criteriaPromises = fetchedWPs.map(async (wp) => {
+          const criteriaSnapshot = await getDocs(collection(firestore, `kerntaken/${wp.kerntaakId}/werkprocessen/${wp.id}/criteria`));
+          return criteriaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), werkprocesId: wp.id } as CriteriumWithWerkproces));
+      });
+      const criteriaArrays = await Promise.all(criteriaPromises);
+      setAllCriteria(criteriaArrays.flat());
+
+      setIsLoadingSubcollections(false);
     }
-    return { werkproces: undefined, kerntaak: undefined, criteria: undefined };
-  }
+
+    fetchSubcollections();
+  }, [firestore, kerntaken]);
+
   
   const escapeCSV = (str: string | number | undefined | null) => {
       if (str === null || str === undefined) return '""';
@@ -236,18 +257,17 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     const csvRows = [headers.join(',')];
 
     studentBeoordelingen.forEach(beoordeling => {
-      const { werkproces, kerntaak, criteria } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
-      if (!werkproces || !kerntaak || !criteria) return;
+      const werkproces = allWerkprocessen.find(wp => wp.id === beoordeling.werkprocesId);
+      if (!werkproces) return;
 
       const beoordelaarsNamen = beoordeling.beoordelaarIds
         .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
         .join('; ');
 
       if (Object.keys(beoordeling.scores).length === 0) {
-        // Create a row even if there are no scores, to show the assessment exists
         const row = [
               escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam), escapeCSV(student.email), escapeCSV(student.klas),
-              escapeCSV(kerntaak.id), escapeCSV(kerntaak.naam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
+              escapeCSV(werkproces.kerntaakId), escapeCSV(werkproces.kerntaakNaam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
               escapeCSV(beoordeling.id), escapeCSV(beoordeling.type), escapeCSV(beoordeling.status), escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
               escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsNamen),
               escapeCSV(beoordeling.eindcijfer.toFixed(1)), '', '', '', '', escapeCSV(beoordeling.opmerking)
@@ -255,10 +275,10 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           csvRows.push(row.join(','));
       } else {
         Object.entries(beoordeling.scores).forEach(([criteriumId, scoreData]) => {
-            const criteriumInfo = criteria.find(c => c.id === criteriumId);
+            const criteriumInfo = allCriteria.find(c => c.id === criteriumId && c.werkprocesId === werkproces.id);
             const row = [
                 escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam), escapeCSV(student.email), escapeCSV(student.klas),
-                escapeCSV(kerntaak.id), escapeCSV(kerntaak.naam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
+                escapeCSV(werkproces.kerntaakId), escapeCSV(werkproces.kerntaakNaam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
                 escapeCSV(beoordeling.id), escapeCSV(beoordeling.type), escapeCSV(beoordeling.status), escapeCSV(new Date(beoordeling.datum).toLocaleString('nl-NL')),
                 escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''), escapeCSV(beoordelaarsNamen),
                 escapeCSV(beoordeling.eindcijfer.toFixed(1)), escapeCSV(criteriumId), escapeCSV(criteriumInfo?.omschrijving),
@@ -283,20 +303,18 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       ];
       const csvRows = [headers.join(',')];
 
-      // Group assessments by werkproces and examentype to find the final one
       const finalAssessments = new Map<string, Beoordeling>();
       studentBeoordelingen.forEach(b => {
           const key = `${b.werkprocesId}-${b.examenType}`;
           const existing = finalAssessments.get(key);
-          // A joint assessment is always final. Otherwise, take the most recent one.
           if (b.type === 'gezamenlijk' || !existing || (existing.type !== 'gezamenlijk' && new Date(b.datum) > new Date(existing.datum))) {
               finalAssessments.set(key, b);
           }
       });
       
       finalAssessments.forEach(beoordeling => {
-          const { werkproces, kerntaak } = findWerkprocesAndKerntaak(beoordeling.werkprocesId);
-          if (!werkproces || !kerntaak) return;
+          const werkproces = allWerkprocessen.find(wp => wp.id === beoordeling.werkprocesId);
+          if (!werkproces) return;
 
           const beoordelaarsNamen = beoordeling.beoordelaarIds
             .map(id => mockBeoordelaars.find(b => b.id === id)?.naam || id)
@@ -304,7 +322,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           
           const row = [
             escapeCSV(student.id), escapeCSV(student.voornaam), escapeCSV(student.achternaam),
-            escapeCSV(kerntaak.id), escapeCSV(kerntaak.naam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
+            escapeCSV(werkproces.kerntaakId), escapeCSV(werkproces.kerntaakNaam), escapeCSV(werkproces.id), escapeCSV(werkproces.naam), escapeCSV(beoordeling.examenType),
             escapeCSV(beoordeling.status), escapeCSV(beoordeling.eindcijfer.toFixed(1)),
             escapeCSV(beoordeling.afnameDatum ? new Date(beoordeling.afnameDatum).toLocaleDateString('nl-NL') : ''),
             escapeCSV(beoordelaarsNamen)
@@ -329,7 +347,9 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     )
   }
 
-  if (isStudentLoading || areBeoordelingenLoading) {
+  const isLoading = isStudentLoading || areBeoordelingenLoading || areKerntakenLoading || isLoadingSubcollections;
+
+  if (isLoading) {
     return <StudentProfileSkeleton />;
   }
   
@@ -337,8 +357,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     notFound();
   }
 
-  const getWerkprocesDisplayName = (wp: Werkproces, kt: Kerntaak) => {
-    return `${wp.id} ${wp.naam} (${kt.naam})`;
+  const getWerkprocesDisplayName = (wp: WerkprocesWithDetails) => {
+    return `${wp.id} ${wp.naam} (${wp.kerntaakNaam})`;
   }
 
 
@@ -392,7 +412,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {studentBeoordelingen === null ? (
+          {!studentBeoordelingen || !kerntaken ? (
             <div className="flex items-center justify-center h-48 text-center text-muted-foreground">
                 <p>Beoordelingen worden geladen...</p>
             </div>
@@ -401,15 +421,15 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <p>Er zijn nog geen beoordelingen ingevoerd voor deze student.</p>
             </div>
           ) : (
-          <Accordion type="multiple" defaultValue={mockKerntaken.map(kt => kt.id)} className="w-full">
-            {mockKerntaken.map((kerntaak) => (
+          <Accordion type="multiple" defaultValue={kerntaken.map(kt => kt.id)} className="w-full">
+            {kerntaken.map((kerntaak) => (
               <AccordionItem value={kerntaak.id} key={kerntaak.id}>
                 <AccordionTrigger className="font-semibold text-base font-headline hover:no-underline">
                   {kerntaak.naam}
                 </AccordionTrigger>
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
-                    {kerntaak.werkprocessen.map((werkproces) => {
+                    {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((werkproces) => {
                       const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id);
 
                       return (
@@ -417,7 +437,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                           key={werkproces.id}
                           className="flex flex-col space-y-3 p-4 rounded-md border bg-secondary/30"
                         >
-                          <p className="font-medium">{getWerkprocesDisplayName(werkproces, kerntaak)}</p>
+                          <p className="font-medium">{getWerkprocesDisplayName(werkproces)}</p>
                            <div className="space-y-2">
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={proefexamen} type="proefexamen" />
                              <AssessmentRow studentId={student.id} werkprocesId={werkproces.id} assessments={examen} type="examen" />
