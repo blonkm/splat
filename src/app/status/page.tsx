@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -9,7 +8,7 @@ import { collection, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { Button } from '@/components/ui/button';
 
-type CheckStatus = 'pending' | 'success' | 'error';
+type CheckStatus = 'pending' | 'success' | 'error' | 'idle';
 type CheckResult = {
   status: CheckStatus;
   message: string;
@@ -22,7 +21,11 @@ const StatusIndicator = ({ status }: { status: CheckStatus }) => {
   if (status === 'success') {
     return <CheckCircle2 className="h-5 w-5 text-green-600" />;
   }
-  return <AlertCircle className="h-5 w-5 text-destructive" />;
+  if (status === 'error') {
+    return <AlertCircle className="h-5 w-5 text-destructive" />;
+  }
+  // idle
+  return <KeyRound className="h-5 w-5 text-muted-foreground" />;
 };
 
 export default function StatusPage() {
@@ -33,7 +36,7 @@ export default function StatusPage() {
     firestoreRead: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     firestoreWrite: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     serviceAccount: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
-    authAdminTest: { status: 'pending', message: 'Klik op de knop om de test te starten.' },
+    authAdminTest: { status: 'idle', message: 'Klik op de knop om de test te starten.' },
   });
 
   const app = useFirebaseApp();
@@ -146,6 +149,8 @@ export default function StatusPage() {
     }
   }
 
+  const isTestRunning = results.authAdminTest.status === 'pending';
+
   return (
     <div className="space-y-6">
       <div>
@@ -179,11 +184,10 @@ export default function StatusPage() {
                 <div className="flex-1">
                   <h3 className="font-semibold capitalize text-orange-800 dark:text-orange-300">Test: Authenticatiebeheer Permissies</h3>
                   <p className="text-sm text-muted-foreground">{results.authAdminTest.message}</p>
-                   {results.authAdminTest.status !== 'pending' && (
-                     <Button size="sm" variant="outline" onClick={runAuthAdminTest} className="mt-2" disabled={isUserLoading}>
-                        Test opnieuw uitvoeren
+                   
+                     <Button size="sm" variant="outline" onClick={runAuthAdminTest} className="mt-2" disabled={isUserLoading || isTestRunning}>
+                        {isTestRunning ? "Bezig..." : (results.authAdminTest.status === 'idle' ? "Start Test" : "Test Opnieuw Uitvoeren")}
                     </Button>
-                   )}
                 </div>
               </li>
             {Object.entries(results).filter(([key]) => !['serviceAccount', 'authAdminTest'].includes(key)).map(([key, check]) => (
