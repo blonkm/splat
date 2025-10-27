@@ -1,7 +1,23 @@
-// This file is intentionally left blank to disable the Firebase Admin SDK.
-// The previous implementation caused a persistent initialization error.
 
-// We will re-implement this with a more robust strategy.
+import admin from 'firebase-admin';
+
+// This function initializes and returns the Firebase Admin App instance.
+// It relies on Google Cloud's Application Default Credentials (ADC)
+// which are automatically available in App Hosting.
 export function getFirebaseAdminApp() {
-  throw new Error("Firebase Admin SDK is currently disabled due to a persistent initialization issue. This functionality needs to be re-implemented.");
+  // If the default app is already initialized, return it.
+  if (admin.apps.length > 0 && admin.apps[0]) {
+    return admin.apps[0];
+  }
+
+  // Initialize the SDK. The SDK will automatically find the credentials.
+  try {
+    admin.initializeApp();
+    console.log('Firebase Admin SDK initialized successfully.');
+    return admin.app();
+  } catch (error: any) {
+    console.error('Firebase Admin SDK initialization error:', error);
+    // In case of error, we throw a more specific message to aid debugging.
+    throw new Error(`Firebase Admin SDK initialization failed: ${error.message}`);
+  }
 }

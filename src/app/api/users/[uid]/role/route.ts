@@ -30,8 +30,16 @@ export async function POST(
     });
   } catch (error: any) {
     console.error(`API Error - Failed to set role for user ${uid}:`, error);
+
+    let errorMessage = `Server-side error setting user role: ${error.message}`;
+    if (error.code === 'auth/insufficient-permission') {
+        errorMessage = 'The server has insufficient permissions to set user roles. Please ensure the service account has the "Firebase Authentication Admin" role.';
+    } else if (error.message.includes('initialization failed')) {
+        errorMessage = `Firebase Admin SDK initialization failed: ${error.message}`;
+    }
+    
     return NextResponse.json(
-        { error: 'Server-side error setting user role: ' + error.message },
+        { error: errorMessage, detail: error.message },
         { status: 500 }
     );
   }

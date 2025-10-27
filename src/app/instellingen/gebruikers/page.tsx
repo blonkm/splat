@@ -27,9 +27,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { User, Shield } from 'lucide-react';
+import { User, Shield, AlertTriangle } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { UserRecord } from 'firebase-admin/auth';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 type UserWithRole = UserRecord & {
   role?: string;
@@ -56,13 +57,12 @@ export default function GebruikersPage() {
     setError(null);
     try {
       const response = await fetch('/api/users');
+      const data = await response.json();
       if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Kon gebruikers niet laden.');
+        throw new Error(data.error || 'Kon gebruikers niet laden.');
       }
-      const data: UserRecord[] = await response.json();
       
-      const usersWithRoles = data.map(u => ({
+      const usersWithRoles = (data as UserRecord[]).map(u => ({
           ...u,
           role: u.customClaims?.role as string || 'docent'
       }));
@@ -95,9 +95,9 @@ export default function GebruikersPage() {
             body: JSON.stringify({ role: newRole }),
         });
 
+        const data = await response.json();
         if (!response.ok) {
-            const errorData = await response.json();
-            throw new Error(errorData.error || 'Rol kon niet worden gewijzigd.');
+            throw new Error(data.error || 'Rol kon niet worden gewijzigd.');
         }
         
         // Update local state to reflect the change
@@ -135,7 +135,13 @@ export default function GebruikersPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {error && <p className="text-destructive">{error}</p>}
+          {error && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle>Kon Gebruikers Niet Laden</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
           <Table>
             <TableHeader>
               <TableRow>
@@ -168,7 +174,7 @@ export default function GebruikersPage() {
                       <Select
                         value={user.role}
                         onValueChange={(newRole) => handleRoleChange(user.uid, newRole)}
-                        disabled={!user.emailVerified} // Example: disable for non-verified emails
+                        disabled={user.email?.endsWith('@example.com')} // Disable for anonymous/placeholder users
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Selecteer rol" />
