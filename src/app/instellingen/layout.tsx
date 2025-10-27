@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -15,10 +14,6 @@ const sidebarNavItems = [
   {
     title: 'Profiel',
     href: '/instellingen/profiel',
-  },
-  {
-    title: 'Gebruikers',
-    href: '/instellingen/gebruikers',
   },
   {
     title: 'Beoordelingsregels',
