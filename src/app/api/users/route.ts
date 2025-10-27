@@ -1,11 +1,21 @@
 
 import { NextResponse } from 'next/server';
-import { getFirebaseAdminApp } from '@/lib/firebase/admin';
+import admin from 'firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
+
+// --- BEGIN INLINE IMPLEMENTATION ---
+function getFirebaseAdminAppInline() {
+  if (admin.apps.length > 0 && admin.apps[0]) {
+    return admin.apps[0];
+  }
+  admin.initializeApp();
+  return admin.app();
+}
+// --- END INLINE IMPLEMENTATION ---
 
 export async function GET() {
   try {
-    const adminApp = getFirebaseAdminApp();
+    const adminApp = getFirebaseAdminAppInline();
     const auth = getAuth(adminApp);
 
     const listUsersResult = await auth.listUsers();

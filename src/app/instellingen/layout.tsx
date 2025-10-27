@@ -17,6 +17,10 @@ const sidebarNavItems = [
     href: '/instellingen/profiel',
   },
   {
+    title: 'Gebruikers',
+    href: '/instellingen/gebruikers',
+  },
+  {
     title: 'Beoordelingsregels',
     href: '/instellingen/beoordelingsregels',
   },
