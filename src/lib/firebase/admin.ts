@@ -10,10 +10,10 @@ export function getFirebaseAdminApp() {
     return admin.apps[0];
   }
 
-  // Initialize the SDK. The SDK will automatically find the credentials.
+  // Initialize the SDK. The SDK will automatically find the credentials from the environment.
   try {
     admin.initializeApp();
-    console.log('Firebase Admin SDK initialized successfully.');
+    console.log('Firebase Admin SDK initialized successfully using Application Default Credentials.');
     return admin.app();
   } catch (error: any) {
     console.error('Firebase Admin SDK initialization error:', error);
