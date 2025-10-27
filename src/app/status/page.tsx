@@ -4,9 +4,10 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFirebaseApp, useUser, useFirestore } from '@/firebase';
-import { CheckCircle2, AlertCircle, Loader, ServerCog, Fingerprint } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader, ServerCog, Fingerprint, KeyRound } from 'lucide-react';
 import { collection, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
+import { Button } from '@/components/ui/button';
 
 type CheckStatus = 'pending' | 'success' | 'error';
 type CheckResult = {
@@ -32,12 +33,14 @@ export default function StatusPage() {
     firestoreRead: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     firestoreWrite: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     serviceAccount: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
+    authAdminTest: { status: 'pending', message: 'Klik op de knop om de test te starten.' },
   });
 
   const app = useFirebaseApp();
   const { isUserLoading, user } = useUser();
   const firestore = useFirestore();
 
+  // --- Effect for initial, non-interactive checks ---
   useEffect(() => {
     // Check 1: Frontend Rendering
     setResults(prev => ({ ...prev, frontend: { status: 'success', message: 'De applicatie-interface laadt correct.' } }));
@@ -57,12 +60,16 @@ export default function StatusPage() {
     // Check 6: Active Service Account
     const fetchServiceAccount = async () => {
       try {
-        const response = await fetch('/api/service-account');
+        const response = await fetch('/api/service-account', { cache: 'no-store' });
         const data = await response.json();
+        
         if (!response.ok) {
-          throw new Error(data.error || 'Onbekende fout');
+           const errorMessage = data.detail || data.error || 'Onbekende fout van metadata server.';
+           throw new Error(errorMessage);
         }
+        
         setResults(prev => ({ ...prev, serviceAccount: { status: 'success', message: `Actieve server-identiteit: ${data.email}` } }));
+
       } catch (error: any) {
         setResults(prev => ({ ...prev, serviceAccount: { status: 'error', message: `Kon service account niet ophalen: ${error.message}` } }));
       }
@@ -81,7 +88,6 @@ export default function StatusPage() {
   useEffect(() => {
     if(!firestore) return;
 
-    // Check 4: Firestore Read
     const checkRead = async () => {
         try {
             const kerntakenRef = collection(firestore, 'kerntaken');
@@ -93,7 +99,6 @@ export default function StatusPage() {
         }
     }
 
-    // Check 5: Firestore Write
     const checkWrite = async () => {
         const checkId = uuidv4();
         const checkRef = doc(firestore, 'status-check', checkId);
@@ -111,7 +116,35 @@ export default function StatusPage() {
     checkRead();
     checkWrite();
 
-  }, [firestore])
+  }, [firestore]);
+
+
+  // --- Function for the interactive test ---
+  const runAuthAdminTest = async () => {
+    if (!user) {
+        setResults(prev => ({...prev, authAdminTest: { status: 'error', message: 'U moet ingelogd zijn om deze test uit te voeren.'}}));
+        return;
+    }
+    setResults(prev => ({...prev, authAdminTest: { status: 'pending', message: 'Test wordt uitgevoerd...'}}));
+
+    try {
+        const response = await fetch('/api/test-auth', {
+            headers: { 'x-user-uid': user.uid }
+        });
+        const data = await response.json();
+
+        if (data.success) {
+             setResults(prev => ({...prev, authAdminTest: { status: 'success', message: `Test geslaagd. De server kon de gegevens voor ${data.email} ophalen. Permissies lijken correct.`}}));
+        } else {
+            const errorMessage = data.isPermissionError 
+                ? `Test MISLUKT. De server kreeg een 'permission denied' fout: ${data.error}`
+                : `Test MISLUKT met een onverwachte fout: ${data.error}`;
+             setResults(prev => ({...prev, authAdminTest: { status: 'error', message: errorMessage }}));
+        }
+    } catch (error: any) {
+         setResults(prev => ({...prev, authAdminTest: { status: 'error', message: `Fout bij het aanroepen van de test API: ${error.message}`}}));
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -121,7 +154,7 @@ export default function StatusPage() {
             Applicatie Status
         </h1>
         <p className="text-muted-foreground">
-          Een overzicht van de gezondheid van de belangrijkste systemen van de applicatie.
+          Een overzicht van de gezondheid en permissies van de belangrijkste systemen.
         </p>
       </div>
 
@@ -129,7 +162,7 @@ export default function StatusPage() {
         <CardHeader>
           <CardTitle>Systeem Controles</CardTitle>
           <CardDescription>
-            Deze controles worden automatisch uitgevoerd om de status van de applicatie te verifiëren.
+            Deze controles verifiëren de basisfunctionaliteit van de applicatie.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -141,7 +174,19 @@ export default function StatusPage() {
                   <p className="text-sm text-muted-foreground">{results.serviceAccount.message}</p>
                 </div>
               </li>
-            {Object.entries(results).filter(([key]) => key !== 'serviceAccount').map(([key, check]) => (
+              <li className="flex items-start gap-4 p-4 rounded-md border bg-orange-500/5 border-orange-500/30">
+                <StatusIndicator status={results.authAdminTest.status} />
+                <div className="flex-1">
+                  <h3 className="font-semibold capitalize text-orange-800 dark:text-orange-300">Test: Authenticatiebeheer Permissies</h3>
+                  <p className="text-sm text-muted-foreground">{results.authAdminTest.message}</p>
+                   {results.authAdminTest.status !== 'pending' && (
+                     <Button size="sm" variant="outline" onClick={runAuthAdminTest} className="mt-2" disabled={isUserLoading}>
+                        Test opnieuw uitvoeren
+                    </Button>
+                   )}
+                </div>
+              </li>
+            {Object.entries(results).filter(([key]) => !['serviceAccount', 'authAdminTest'].includes(key)).map(([key, check]) => (
               <li key={key} className="flex items-start gap-4 p-4 rounded-md border">
                 <StatusIndicator status={check.status} />
                 <div className="flex-1">
@@ -163,7 +208,7 @@ export default function StatusPage() {
         </CardHeader>
         <CardContent>
             <p className="text-sm text-yellow-800/80">
-                Deze pagina controleert de basisfunctionaliteit. De 'Server-side Identiteit' controle toont welk service account wordt gebruikt voor server-operaties zoals gebruikersbeheer. Als u permissie-fouten krijgt, zorg er dan voor dat **dit specifieke account** de juiste IAM-rollen heeft in de Google Cloud Console. Voor de schrijftest is het noodzakelijk dat uw Firestore security rules schrijf-, lees- en verwijderrechten toestaan op het pad <strong>/status-check/{'{docId}'}</strong>.
+                De 'Authenticatiebeheer Permissies' test is cruciaal. Als deze mislukt met een permissiefout, betekent dit dat het 'Server-side Identiteit' account (hierboven getoond) niet de **Firebase Authentication Admin** IAM-rol heeft in uw Google Cloud project.
             </p>
         </CardContent>
       </Card>
@@ -171,5 +216,3 @@ export default function StatusPage() {
     </div>
   );
 }
-
-    
