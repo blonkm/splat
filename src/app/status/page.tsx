@@ -4,7 +4,7 @@
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFirebaseApp, useUser, useFirestore } from '@/firebase';
-import { CheckCircle2, AlertCircle, Loader, ServerCog } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Loader, ServerCog, Fingerprint } from 'lucide-react';
 import { collection, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -31,6 +31,7 @@ export default function StatusPage() {
     authStatus: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     firestoreRead: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     firestoreWrite: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
+    serviceAccount: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
   });
 
   const app = useFirebaseApp();
@@ -53,8 +54,22 @@ export default function StatusPage() {
       setResults(prev => ({ ...prev, firebaseInit: { status: 'error', message: `Firebase initialisatie mislukt: ${error.message}` } }));
     }
 
-    // Check 3: Firebase Authentication
-    // We wachten tot de user loading state voorbij is
+    // Check 6: Active Service Account
+    const fetchServiceAccount = async () => {
+      try {
+        const response = await fetch('/api/service-account');
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Onbekende fout');
+        }
+        setResults(prev => ({ ...prev, serviceAccount: { status: 'success', message: `Actieve server-identiteit: ${data.email}` } }));
+      } catch (error: any) {
+        setResults(prev => ({ ...prev, serviceAccount: { status: 'error', message: `Kon service account niet ophalen: ${error.message}` } }));
+      }
+    };
+    
+    fetchServiceAccount();
+
   }, [app]);
 
   useEffect(() => {
@@ -69,12 +84,9 @@ export default function StatusPage() {
     // Check 4: Firestore Read
     const checkRead = async () => {
         try {
-            // We proberen een bekende collectie te lezen die publiek zou moeten zijn
             const kerntakenRef = collection(firestore, 'kerntaken');
-            // We gebruiken een getDoc op een niet-bestaand document om een 'list' operatie te vermijden maar wel de path security te testen.
-            // Een alternatief is een query met limit(1), maar dit is een lichtere check.
             const docRef = doc(kerntakenRef, 'test-read-document');
-            await getDoc(docRef); // We verwachten geen data, we checken alleen of de actie is toegestaan.
+            await getDoc(docRef);
             setResults(prev => ({...prev, firestoreRead: { status: 'success', message: 'Leesrechten voor publieke data lijken correct.' }}));
         } catch (error: any) {
             setResults(prev => ({...prev, firestoreRead: { status: 'error', message: `Lezen van database mislukt. Controleer security rules voor 'kerntaken'. Fout: ${error.message}` }}));
@@ -86,12 +98,9 @@ export default function StatusPage() {
         const checkId = uuidv4();
         const checkRef = doc(firestore, 'status-check', checkId);
         try {
-            // Schrijf een test document
             await setDoc(checkRef, { timestamp: new Date().toISOString(), status: 'test' });
-            // Lees het test document terug om te verifieren
             const docSnap = await getDoc(checkRef);
             if (!docSnap.exists()) throw new Error('Verificatie mislukt, geschreven document niet gevonden.');
-            // Verwijder het test document
             await deleteDoc(checkRef);
             setResults(prev => ({...prev, firestoreWrite: { status: 'success', message: 'Schrijfrechten (aanmaken, lezen, verwijderen) zijn correct.' }}));
         } catch(error: any) {
@@ -125,7 +134,14 @@ export default function StatusPage() {
         </CardHeader>
         <CardContent>
           <ul className="space-y-4">
-            {Object.entries(results).map(([key, check]) => (
+             <li className="flex items-start gap-4 p-4 rounded-md border bg-blue-500/5 border-blue-500/30">
+                <StatusIndicator status={results.serviceAccount.status} />
+                <div className="flex-1">
+                  <h3 className="font-semibold capitalize text-blue-800 dark:text-blue-300">Server-side Identiteit</h3>
+                  <p className="text-sm text-muted-foreground">{results.serviceAccount.message}</p>
+                </div>
+              </li>
+            {Object.entries(results).filter(([key]) => key !== 'serviceAccount').map(([key, check]) => (
               <li key={key} className="flex items-start gap-4 p-4 rounded-md border">
                 <StatusIndicator status={check.status} />
                 <div className="flex-1">
@@ -147,7 +163,7 @@ export default function StatusPage() {
         </CardHeader>
         <CardContent>
             <p className="text-sm text-yellow-800/80">
-                Deze pagina controleert de basisfunctionaliteit, maar is geen vervanging voor end-to-end testen. Een '404 niet gevonden' fout bij het navigeren kan bijvoorbeeld nog steeds optreden als er een probleem is met een specifieke link, zelfs als alle controles hier slagen. Gebruik dit als een eerste diagnostische tool. Voor de schrijftest is het noodzakelijk dat uw Firestore security rules schrijf-, lees- en verwijderrechten toestaan op het pad <strong>/status-check/{'{docId}'}</strong>.
+                Deze pagina controleert de basisfunctionaliteit. De 'Server-side Identiteit' controle toont welk service account wordt gebruikt voor server-operaties zoals gebruikersbeheer. Als u permissie-fouten krijgt, zorg er dan voor dat **dit specifieke account** de juiste IAM-rollen heeft in de Google Cloud Console. Voor de schrijftest is het noodzakelijk dat uw Firestore security rules schrijf-, lees- en verwijderrechten toestaan op het pad <strong>/status-check/{'{docId}'}</strong>.
             </p>
         </CardContent>
       </Card>
@@ -155,3 +171,5 @@ export default function StatusPage() {
     </div>
   );
 }
+
+    
