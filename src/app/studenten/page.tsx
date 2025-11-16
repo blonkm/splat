@@ -429,9 +429,11 @@ export default function StudentenPage() {
                             <Button asChild variant="outline" size="sm">
                                 <Link href={`/beoordelen/eigen?studentId=${student.id}`}>Beoordeel</Link>
                             </Button>
-                             <Button variant="destructive" size="sm" onClick={() => setStudentToDelete(student)}>
-                                <Trash2 className="h-4 w-4" />
-                            </Button>
+                            {activeBeoordelaar?.rol === 'examenfunctionaris' && (
+                                <Button variant="destructive" size="sm" onClick={() => setStudentToDelete(student)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            )}
                         </TableCell>
                     </TableRow>
                     );
