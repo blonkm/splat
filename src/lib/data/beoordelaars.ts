@@ -12,5 +12,5 @@ export const mockBeoordelaars: Beoordelaar[] = [
     { id: 'ageerman', naam: 'Anna-Marila Geerman', afkorting: 'AMG', organisatie: 'EPI', email: 'amgeerman@epiaruba.com', rol: 'docent', actief: false, wachtwoord: defaultPassword },
     { id: 'smartinus', naam: 'Soraima Martinus', afkorting: 'SXM', organisatie: 'EPI', email: 'sxmartinus@epiaruba.com', rol: 'docent', actief: true, wachtwoord: defaultPassword },
     { id: 'mdupersoy', naam: 'Marco Dupersoy', afkorting: 'MOD', organisatie: 'EPI', email: 'mdupersoy@epiaruba.com', rol: 'docent', actief: true, wachtwoord: defaultPassword },
-    { id: 'rrasmijn', naam: 'Remigio Rasmijn', afkorting: 'RJR', organisatie: 'EPI', email: 'rrasmijn@epiaruba.com', rol: 'docent', actief: true, wachtwoord: defaultPassword },
+    { id: 'rrasmijn', naam: 'Remigio Rasmijn', afkorting: 'RJR', organisatie: 'EPI', email: 'rjrasmijn@epiaruba.com', rol: 'docent', actief: true, wachtwoord: defaultPassword },
 ];
