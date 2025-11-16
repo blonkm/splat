@@ -322,14 +322,14 @@ function LoggedOutDashboard() {
       <Card className="w-full max-w-md p-6">
         <CardContent className="text-center text-muted-foreground flex flex-col items-center justify-center gap-4">
             <Image 
-              src="https://storage.googleapis.com/aai-web-samples/splat-logo.png"
+              src="/images/logo.png"
               alt="SPLAT Logo" 
-              width={256} 
-              height={256} 
-              data-ai-hint="comic splash"
-              className="h-48 w-48" />
-            <h2 className="mt-4 text-xl font-semibold text-foreground">Welkom bij de SPLAT Administratie Tool</h2>
-            <p className="mt-2">Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
+              width={128} 
+              height={128} 
+              className="h-32 w-32" />
+            <h2 className="mt-2 text-xl font-semibold text-foreground">SPLAT</h2>
+            <p className="mt-2">Welkom bij de SPLAT Administratie Tool</p>
+            <p>Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
              <Button asChild className="mt-4">
                 <Link href="/login">
                     <LogIn className="mr-2 h-4 w-4" />

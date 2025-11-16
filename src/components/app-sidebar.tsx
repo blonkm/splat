@@ -70,9 +70,9 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <Link href="/" className="flex items-center gap-2 p-2">
-            <Image src="/images/logo.png" alt="SPLAT Logo" width={32} height={32} />
-            <span className="font-semibold text-lg">SPLAT</span>
+        <Link href="/" className="flex flex-col items-center gap-2 p-4">
+          <Image src="/images/logo.png" alt="SPLAT Logo" width={48} height={48} />
+          <span className="font-semibold text-lg">SPLAT</span>
         </Link>
       </SidebarHeader>
       <SidebarContent>
