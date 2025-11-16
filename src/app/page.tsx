@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -323,12 +322,12 @@ function LoggedOutDashboard() {
       <Card className="w-full max-w-md p-6">
         <CardContent className="text-center text-muted-foreground flex flex-col items-center justify-center gap-4">
             <Image 
-              src="https://picsum.photos/seed/splat/256/256"
+              src="https://storage.googleapis.com/aai-web-samples/splat-logo.png"
               alt="SPLAT Logo" 
-              width={128} 
-              height={128} 
-              data-ai-hint="paint splat"
-              className="h-32 w-32 rounded-lg" />
+              width={256} 
+              height={256} 
+              data-ai-hint="comic splash"
+              className="h-48 w-48" />
             <h2 className="mt-4 text-xl font-semibold text-foreground">Welkom bij de SPLAT Administratie Tool</h2>
             <p className="mt-2">Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
              <Button asChild className="mt-4">
@@ -349,5 +348,15 @@ export default function Dashboard() {
   const { activeBeoordelaar } = useActiveUser();
   
   // Show dashboard if we have a firebase session AND an active user is selected
-  return (user && activeBeoordelaar) ? <LoggedInDashboard /> : <LoggedOutDashboard />;
+  const showDashboard = user && activeBeoordelaar;
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return <LoggedOutDashboard />;
+  }
+  
+  return showDashboard ? <LoggedInDashboard /> : <LoggedOutDashboard />;
 }
