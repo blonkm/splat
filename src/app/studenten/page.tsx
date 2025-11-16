@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { PlusCircle, ArrowUpDown, Upload, LogIn, Download, MailCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -69,6 +69,7 @@ function StudentenTableSkeleton() {
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const firestore = useFirestore();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
@@ -79,7 +80,7 @@ export default function StudentenPage() {
     return collection(firestore, 'studenten');
   }, [firestore]);
   
-  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(studentenQuery);
+  const { data: studenten, isLoading: isStudentenLoading, refetch: refetchStudenten } = useCollection<Student>(studentenQuery);
 
   const handleAddStudent = async (data: Omit<Student, 'id'>) => {
     if (!firestore || !user) return;
@@ -100,6 +101,72 @@ export default function StudentenPage() {
         description: "De student kon niet worden toegevoegd."
        });
     }
+  };
+
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !firestore) return;
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const text = e.target?.result;
+      if (typeof text !== 'string') return;
+
+      const rows = text.split(/\r?\n/).filter(row => row.trim() !== '');
+      const header = rows.shift()?.toLowerCase().split(',').map(h => h.trim().replace(/"/g, ''));
+      
+      if (!header || !['voornaam', 'achternaam', 'email', 'klas'].every(h => header.includes(h))) {
+        toast({
+          variant: "destructive",
+          title: "Import Mislukt",
+          description: "CSV-bestand moet de kolommen 'voornaam', 'achternaam', 'email', en 'klas' bevatten.",
+        });
+        return;
+      }
+
+      const batch = writeBatch(firestore);
+      let studentCount = 0;
+
+      rows.forEach(row => {
+        const values = row.split(',');
+        const studentData: { [key: string]: string } = {};
+        header.forEach((key, index) => {
+          studentData[key] = values[index]?.trim().replace(/"/g, '');
+        });
+
+        const newStudent: Omit<Student, 'id'> = {
+          voornaam: studentData.voornaam,
+          achternaam: studentData.achternaam,
+          email: studentData.email,
+          klas: studentData.klas,
+        };
+        
+        if (newStudent.voornaam && newStudent.achternaam && newStudent.email && newStudent.klas) {
+            const studentRef = doc(collection(firestore, 'studenten'));
+            batch.set(studentRef, newStudent);
+            studentCount++;
+        }
+      });
+      
+      try {
+        await batch.commit();
+        toast({
+          title: "Import Succesvol",
+          description: `${studentCount} studenten zijn toegevoegd aan de database.`,
+        });
+        refetchStudenten(); // Refresh the student list
+      } catch (error) {
+        console.error("Error importing students:", error);
+        toast({
+          variant: "destructive",
+          title: "Import Mislukt",
+          description: "Er is een fout opgetreden bij het importeren van de studenten.",
+        });
+      }
+    };
+    reader.readAsText(file);
+    // Reset file input
+    if(fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleExportAll = () => {
@@ -226,13 +293,26 @@ export default function StudentenPage() {
 
   return (
     <>
+       <input
+        type="file"
+        ref={fileInputRef}
+        onChange={handleFileUpload}
+        className="hidden"
+        accept=".csv"
+      />
       <div className="flex items-center">
         <h1 className="text-lg font-semibold md:text-2xl font-headline">Studenten</h1>
         <div className="ml-auto flex items-center gap-2">
+           <Button size="sm" variant="outline" className="h-8 gap-1" onClick={() => fileInputRef.current?.click()}>
+            <Upload className="h-3.5 w-3.5" />
+            <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
+              Importeer (CSV)
+            </span>
+          </Button>
           <Button size="sm" variant="outline" className="h-8 gap-1" onClick={handleExportAll}>
             <Download className="h-3.5 w-3.5" />
             <span className="sr-only sm:not-sr-only sm:whitespace-nowrap">
-              Exporteer Alles (CSV)
+              Exporteer (CSV)
             </span>
           </Button>
           <Button size="sm" className="h-8 gap-1" onClick={() => setIsFormOpen(true)}>
