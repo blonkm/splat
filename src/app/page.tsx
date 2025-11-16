@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -260,7 +261,7 @@ function LoggedInDashboard() {
                           >
                             {beoordeling.eindcijfer.toFixed(1)}
                           </Badge>
-                        </TableCell>geo
+                        </TableCell>
                       </TableRow>
                     );
                   })}
