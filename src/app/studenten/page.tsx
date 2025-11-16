@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { PlusCircle, ArrowUpDown, Upload, LogIn, Download, MailCheck } from 'lucide-react';
+import { PlusCircle, ArrowUpDown, Upload, LogIn, Download, MailCheck, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -11,6 +11,16 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import {
   Card,
   CardContent,
@@ -30,7 +40,7 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { Student } from '@/lib/types';
-import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
+import { collection, getDocs, writeBatch, doc, deleteDoc, query, getDoc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -69,6 +79,8 @@ function StudentenTableSkeleton() {
 export default function StudentenPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortKey; direction: SortDirection } | null>({ key: 'naam', direction: 'ascending' });
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [studentToDelete, setStudentToDelete] = useState<Student & { naam: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -265,6 +277,48 @@ export default function StudentenPage() {
     );
   };
   
+  const handleDeleteStudent = async () => {
+    if (!studentToDelete || !firestore) return;
+
+    setIsDeleting(true);
+    const studentName = studentToDelete.naam;
+    const studentId = studentToDelete.id;
+
+    try {
+        const batch = writeBatch(firestore);
+
+        // 1. Find and delete all beoordelingen
+        const beoordelingenRef = collection(firestore, `studenten/${studentId}/beoordelingen`);
+        const beoordelingenSnapshot = await getDocs(beoordelingenRef);
+        beoordelingenSnapshot.forEach(doc => {
+            batch.delete(doc.ref);
+        });
+
+        // 2. Delete the student document
+        const studentRef = doc(firestore, 'studenten', studentId);
+        batch.delete(studentRef);
+
+        // 3. Commit the batch
+        await batch.commit();
+
+        toast({
+            title: 'Student Verwijderd',
+            description: `${studentName} en alle bijbehorende beoordelingen zijn verwijderd.`,
+        });
+        
+    } catch (error) {
+        console.error("Error deleting student and their data:", error);
+        toast({
+            variant: "destructive",
+            title: "Verwijderen Mislukt",
+            description: `Kon ${studentName} niet verwijderen. Probeer het opnieuw.`
+        });
+    } finally {
+        setIsDeleting(false);
+        setStudentToDelete(null);
+    }
+  };
+
   const isLoading = isUserLoading || isStudentenLoading;
 
   if (!user && !isUserLoading || !activeBeoordelaar) {
@@ -371,9 +425,12 @@ export default function StudentenPage() {
                             <span className="text-xs text-muted-foreground">{Math.round(student.progress)}%</span>
                         </div>
                         </TableCell>
-                        <TableCell className="text-right">
-                        <Button asChild variant="outline" size="sm">
-                            <Link href={`/beoordelen/eigen?studentId=${student.id}`}>Beoordeel</Link>
+                        <TableCell className="text-right space-x-2">
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={`/beoordelen/eigen?studentId=${student.id}`}>Beoordeel</Link>
+                            </Button>
+                             <Button variant="destructive" size="sm" onClick={() => setStudentToDelete(student)}>
+                                <Trash2 className="h-4 w-4" />
                             </Button>
                         </TableCell>
                     </TableRow>
@@ -396,6 +453,25 @@ export default function StudentenPage() {
           <StudentForm onSubmit={handleAddStudent} onCancel={() => setIsFormOpen(false)} />
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!studentToDelete} onOpenChange={(open) => !open && setStudentToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Weet u het zeker?</AlertDialogTitle>
+            <AlertDialogDescription>
+                Deze actie kan niet ongedaan worden gemaakt. Dit zal de student <strong>{studentToDelete?.naam}</strong> en al hun bijbehorende beoordelingen permanent verwijderen.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setStudentToDelete(null)} disabled={isDeleting}>Annuleren</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteStudent} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+              {isDeleting ? 'Verwijderen...' : 'Ja, verwijder student'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
+
+    
