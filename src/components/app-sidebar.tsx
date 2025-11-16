@@ -29,6 +29,7 @@ import { Button } from "./ui/button";
 import { useUser } from "@/firebase";
 import { useActiveUser } from "@/context/active-user-context";
 import { useEffect, useState } from "react";
+import Image from "next/image";
 
 const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
@@ -69,7 +70,10 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader>
-        <span className="font-semibold text-lg p-2">SPLAT</span>
+        <Link href="/" className="flex items-center gap-2 p-2">
+            <Image src="/images/logo.png" alt="SPLAT Logo" width={32} height={32} />
+            <span className="font-semibold text-lg">SPLAT</span>
+        </Link>
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
