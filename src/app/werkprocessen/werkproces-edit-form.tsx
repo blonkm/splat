@@ -1,19 +1,22 @@
-
 'use client';
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Werkproces, Beoordelaar } from '@/lib/types';
-import { useToast } from '@/hooks/use-toast';
 import { AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface WerkprocesEditFormProps {
   werkproces: Werkproces & { kerntaakId: string };
-  alleBeoordelaars: Beoordelaar[]; // This might be empty if not fetched
+  alleBeoordelaars: Beoordelaar[];
   onSave: (updatedWerkproces: Werkproces & { kerntaakId: string }) => void;
   onCancel: () => void;
 }
@@ -24,90 +27,74 @@ export function WerkprocesEditForm({
   onSave,
   onCancel,
 }: WerkprocesEditFormProps) {
-  const { toast } = useToast();
-  const [selectedBeoordelaars, setSelectedBeoordelaars] = useState<string[]>(
-    werkproces.beoordelaars || []
+  const initialBeoordelaars = werkproces.beoordelaars || [];
+  const [beoordelaar1, setBeoordelaar1] = useState<string | undefined>(
+    initialBeoordelaars[0]
+  );
+  const [beoordelaar2, setBeoordelaar2] = useState<string | undefined>(
+    initialBeoordelaars[1]
   );
 
-  const handleCheckboxChange = (beoordelaarId: string, checked: boolean) => {
-    setSelectedBeoordelaars((prev) =>
-      checked
-        ? [...prev, beoordelaarId]
-        : prev.filter((id) => id !== beoordelaarId)
-    );
-  };
-
-  const handleIdChange = (index: number, newId: string) => {
-    const newSelection = [...selectedBeoordelaars];
-    newSelection[index] = newId;
-    setSelectedBeoordelaars(newSelection);
-  };
-  
-  const addBeoordelaarField = () => {
-    setSelectedBeoordelaars(prev => [...prev, '']);
-  }
-
   const handleSubmit = () => {
-    const validBeoordelaars = selectedBeoordelaars.filter(id => id.trim() !== '');
-    if (validBeoordelaars.length !== 2) return;
-    onSave({ ...werkproces, beoordelaars: validBeoordelaars });
+    if (beoordelaar1 && beoordelaar2 && beoordelaar1 !== beoordelaar2) {
+      onSave({ ...werkproces, beoordelaars: [beoordelaar1, beoordelaar2] });
+    }
   };
-  
-  const canSave = selectedBeoordelaars.filter(id => id.trim() !== '').length === 2;
+
+  const canSave = beoordelaar1 && beoordelaar2 && beoordelaar1 !== beoordelaar2;
+
+  const beschikbareBeoordelaars1 = alleBeoordelaars.filter(
+    (b) => b.id !== beoordelaar2
+  );
+  const beschikbareBeoordelaars2 = alleBeoordelaars.filter(
+    (b) => b.id !== beoordelaar1
+  );
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4 max-h-64 overflow-y-auto pr-4">
-        {alleBeoordelaars.length > 0 ? alleBeoordelaars.map((beoordelaar) => (
-          <div
-            key={beoordelaar.id}
-            className="flex items-center space-x-3 p-2 rounded-md hover:bg-secondary/50"
+      <div className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor="beoordelaar-1">Beoordelaar 1</Label>
+          <Select value={beoordelaar1} onValueChange={setBeoordelaar1}>
+            <SelectTrigger id="beoordelaar-1">
+              <SelectValue placeholder="Selecteer een beoordelaar..." />
+            </SelectTrigger>
+            <SelectContent>
+              {beschikbareBeoordelaars1.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.naam}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="beoordelaar-2">Beoordelaar 2</Label>
+          <Select
+            value={beoordelaar2}
+            onValueChange={setBeoordelaar2}
+            disabled={!beoordelaar1}
           >
-            <Checkbox
-              id={`beoordelaar-${beoordelaar.id}`}
-              checked={selectedBeoordelaars.includes(beoordelaar.id)}
-              onCheckedChange={(checked) =>
-                handleCheckboxChange(beoordelaar.id, !!checked)
-              }
-            />
-            <Label
-              htmlFor={`beoordelaar-${beoordelaar.id}`}
-              className="font-normal w-full"
-            >
-              {beoordelaar.naam} <span className="text-xs text-muted-foreground">({beoordelaar.rol})</span>
-            </Label>
-          </div>
-        )) : (
-          <div className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Voer de unieke ID's van de twee beoordelaars handmatig in.
-            </p>
-            {selectedBeoordelaars.map((id, index) => (
-               <div key={index} className="space-y-2">
-                 <Label htmlFor={`beoordelaar-id-${index}`}>Beoordelaar {index + 1} ID</Label>
-                 <Input 
-                   id={`beoordelaar-id-${index}`}
-                   value={id} 
-                   onChange={(e) => handleIdChange(index, e.target.value)}
-                   placeholder="bv. jansenp"
-                 />
-               </div>
-            ))}
-            {selectedBeoordelaars.length < 2 && (
-              <Button variant="outline" size="sm" onClick={addBeoordelaarField}>
-                Veld Toevoegen
-              </Button>
-            )}
-          </div>
-        )}
+            <SelectTrigger id="beoordelaar-2">
+              <SelectValue placeholder="Selecteer een beoordelaar..." />
+            </SelectTrigger>
+            <SelectContent>
+              {beschikbareBeoordelaars2.map((b) => (
+                <SelectItem key={b.id} value={b.id}>
+                  {b.naam}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
-      
+
       {!canSave && (
         <Alert variant="destructive" className="flex items-center gap-4">
-            <AlertCircle className="h-5 w-5"/>
-            <AlertDescription>
-              Selecteer of voer precies twee beoordelaars in. U heeft er nu {selectedBeoordelaars.filter(id => id.trim() !== '').length} ingevuld.
-            </AlertDescription>
+          <AlertCircle className="h-5 w-5" />
+          <AlertDescription>
+            Selecteer twee verschillende beoordelaars.
+          </AlertDescription>
         </Alert>
       )}
 

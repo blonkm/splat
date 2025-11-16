@@ -23,7 +23,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import type { Werkproces, Kerntaak, Beoordelaar } from '@/lib/types';
-import { useFirestore, useUser, useCollection, useMemoFirebase, errorEmitter, FirestorePermissionError } from '@/firebase';
+import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
 import { WerkprocesEditForm } from './werkproces-edit-form';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,6 +35,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useActiveUser } from '@/context/active-user-context';
 import Link from 'next/link';
+import { mockBeoordelaars } from '@/lib/data';
 
 
 function WerkprocessenSkeleton() {
@@ -87,11 +88,11 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
                                 <Tooltip key={id}>
                                     <TooltipTrigger asChild>
                                         <Avatar className="h-7 w-7 border-2 border-background">
-                                            <AvatarFallback className="text-xs">{id.substring(0, 2).toUpperCase()}</AvatarFallback>
+                                            <AvatarFallback className="text-xs">{mockBeoordelaars.find(b => b.id === id)?.naam.substring(0, 2).toUpperCase() || '??'}</AvatarFallback>
                                         </Avatar>
                                     </TooltipTrigger>
                                     <TooltipContent>
-                                        {id}
+                                        {mockBeoordelaars.find(b => b.id === id)?.naam || id}
                                     </TooltipContent>
                                 </Tooltip>
                             ))}
@@ -158,11 +159,7 @@ export default function WerkprocessenPage() {
     if (!firestore || !selectedWerkproces?.id) return;
     
     const werkprocesRef = doc(firestore, 'kerntaken', updatedWerkproces.kerntaakId, 'werkprocessen', selectedWerkproces.id);
-    
-    // We need to fetch all beoordelaars from the database to validate against.
-    // For now, we will assume the IDs are correct as we don't have a 'beoordelaars' collection.
-    const alleBeoordelaarIds = []; // This would be fetched in a real app.
-    
+        
     updateDocumentNonBlocking(werkprocesRef, { beoordelaars: updatedWerkproces.beoordelaars });
 
     toast({
@@ -190,6 +187,7 @@ export default function WerkprocessenPage() {
   }
   
   const isExamenfunctionaris = activeBeoordelaar.rol === 'examenfunctionaris';
+  const alleBeoordelaars = mockBeoordelaars.filter(b => b.actief);
 
 
   return (
@@ -258,7 +256,7 @@ export default function WerkprocessenPage() {
             {selectedWerkproces && (
                 <WerkprocesEditForm
                     werkproces={selectedWerkproces}
-                    alleBeoordelaars={[]} // Pass empty array as we don't have a live collection for this
+                    alleBeoordelaars={alleBeoordelaars}
                     onSave={handleSaveChanges}
                     onCancel={() => setIsEditDialogOpen(false)}
                 />
