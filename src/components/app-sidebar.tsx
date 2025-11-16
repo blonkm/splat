@@ -39,7 +39,7 @@ const menuItems = [
 ];
 
 const secondaryMenuItems = [
-    { href: "/info", label: "Info", icon: Info },
+    { href: "/info", label: "Info", icon: Info, requiredRole: 'examenfunctionaris' },
     { href: "/status", label: "Status", icon: ServerCog },
     { href: "/instellingen", label: "Instellingen", icon: Settings },
 ]
@@ -84,6 +84,11 @@ export function AppSidebar() {
             {secondaryMenuItems.map((item) => {
               // Hide settings if not logged in
               if (item.href === '/instellingen' && !isLoggedIn) return null;
+
+              // Hide based on role
+              if (item.requiredRole && activeBeoordelaar?.rol !== item.requiredRole) {
+                return null;
+              }
               
               return (
                 <SidebarMenuItem key={item.label}>
