@@ -3,6 +3,7 @@
 
 
 
+
 export interface Criterium {
   id: string;
   omschrijving: string;
@@ -33,6 +34,7 @@ export interface Student {
 export interface Beoordelaar {
   id: string;
   naam: string;
+  afkorting: string;
   organisatie: string;
   email: string;
   rol: 'docent' | 'examenfunctionaris';
