@@ -75,6 +75,7 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
         <ul className="space-y-4 pt-2">
             {werkprocessen.map((werkproces) => {
                 const toegewezenBeoordelaarIds = werkproces.beoordelaars || [];
+                const beoordelaars = toegewezenBeoordelaarIds.map(id => mockBeoordelaars.find(b => b.id === id)).filter(Boolean) as Beoordelaar[];
 
                 return (
                  <li
@@ -83,22 +84,21 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
                 >
                     <div className="font-medium">{getWerkprocesDisplayName(werkproces)}</div>
                      <div className="flex items-center gap-4">
-                         <div className="flex items-center -space-x-2">
-                            {toegewezenBeoordelaarIds.map(id => (
-                                <Tooltip key={id}>
-                                    <TooltipTrigger asChild>
-                                        <Avatar className="h-7 w-7 border-2 border-background">
-                                            <AvatarFallback className="text-xs">{mockBeoordelaars.find(b => b.id === id)?.naam.substring(0, 2).toUpperCase() || '??'}</AvatarFallback>
-                                        </Avatar>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        {mockBeoordelaars.find(b => b.id === id)?.naam || id}
-                                    </TooltipContent>
-                                </Tooltip>
-                            ))}
-                             {toegewezenBeoordelaarIds.length === 0 && (
+                         <div className="flex items-center gap-2">
+                            {beoordelaars.length > 0 ? (
+                                beoordelaars.map(beoordelaar => (
+                                    <Tooltip key={beoordelaar.id}>
+                                        <TooltipTrigger asChild>
+                                            <Badge variant="secondary" className="px-2 py-1">{beoordelaar.afkorting}</Badge>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            {beoordelaar.naam}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                ))
+                            ) : (
                                 <Badge variant="outline">Geen beoordelaars</Badge>
-                             )}
+                            )}
                         </div>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
