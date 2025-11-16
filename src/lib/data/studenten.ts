@@ -1,30 +1,7 @@
 
 import type { Student } from '../types';
 
-export const mockStudenten: Student[] = [
-    { id: 'T22-0020', voornaam: 'Shivam', achternaam: 'Vijay Hans Badal', email: 't22-0020@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0047', voornaam: 'Terentius', achternaam: 'Andrew Daly', email: 't22-0047@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0124', voornaam: 'Derwin', achternaam: 'Denilson Victor De Cuba', email: 't22-0124@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0073', voornaam: 'Brandon', achternaam: 'Gion Farro', email: 't22-0073@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0195', voornaam: 'Rylan', achternaam: 'Vanrick Felix', email: 't22-0195@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0021', voornaam: 'Cedrick', achternaam: 'Shawn Fuentes', email: 't22-0021@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0081', voornaam: 'Jael', achternaam: 'Aristyd Geerman', email: 't22-0081@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0006', voornaam: 'Jake', achternaam: 'Anthony Gerling', email: 't22-0006@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0176', voornaam: 'Andrey', achternaam: 'Christian Jordan Kock', email: 't22-0176@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0136', voornaam: 'Kyan', achternaam: 'Curtis Kock', email: 't22-0136@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0038', voornaam: 'Dwayne', achternaam: 'Anthony Koolman', email: 't22-0038@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0145', voornaam: 'Hayley', achternaam: 'Dara Vi Nicolaas', email: 't22-0145@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0184', voornaam: 'John', achternaam: 'Erik Ospina Torres', email: 't22-0184@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0199', voornaam: 'Sanjee', achternaam: 'Jhaell Rabang', email: 't22-0199@my.epiarubacom', klas: 'AIT-3A' },
-    { id: 'T22-0042', voornaam: 'Jaron', achternaam: 'Daniël Regalis', email: 't22-0042@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0075', voornaam: 'Diana', achternaam: 'Carolina Tenorio Aguilar', email: 't22-0075@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0001', voornaam: 'Jason', achternaam: 'Huan Hou Wu', email: 't22-0001@my.epiaruba.com', klas: 'AIT-3A' },
-    { id: 'T22-0091', voornaam: 'Joël', achternaam: 'Jacinto Diaz', email: 't22-0091@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0012', voornaam: 'Kevin', achternaam: 'Patrick Florencio', email: 't22-0012@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0115', voornaam: 'Gabrielangelo', achternaam: 'Justin Jansen', email: 't22-0115@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0002', voornaam: 'Ethiën', achternaam: 'Luwshjen Alexander Maduro', email: 't22-0002@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0140', voornaam: 'Emerson', achternaam: 'Anthony Navarro Valbuena', email: 't22-0140@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0121', voornaam: 'Hata', achternaam: 'Rogean Poke', email: 't22-0121@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0111', voornaam: 'Dyllan', achternaam: 'Kendall Rampersaud', email: 't22-0111@my.epiaruba.com', klas: 'EIT-3A' },
-    { id: 'T22-0009', voornaam: 'Timothé', achternaam: 'Mathieu Wernet', email: 't22-0009@my.epiaruba.com', klas: 'EIT-3A' },
-];
+// This file is intentionally left empty. 
+// Student data is now managed live in the Firestore database.
+// To add new students, use the "Nieuwe Student" button on the Studenten page.
+export const mockStudenten: Student[] = [];
