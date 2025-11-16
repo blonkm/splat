@@ -26,6 +26,8 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import { Button } from "./ui/button";
+import { useUser } from "@/firebase";
+import { useActiveUser } from "@/context/active-user-context";
 
 const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
@@ -44,6 +46,10 @@ const secondaryMenuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
+  const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
+  const isLoggedIn = !!user && !!activeBeoordelaar;
+
   const isActive = (href: string) => {
     // Special case for some paths to match their sub-paths
     if (["/beoordelen", "/feedback", "/studenten", "/status", "/instellingen"].includes(href)) {
@@ -59,7 +65,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
-          {menuItems.map((item) => (
+          {isLoggedIn && menuItems.map((item) => (
             <SidebarMenuItem key={item.label}>
               <SidebarMenuButton
                 asChild
@@ -75,7 +81,11 @@ export function AppSidebar() {
           ))}
         </SidebarMenu>
         <SidebarMenu className="mt-auto">
-            {secondaryMenuItems.map((item) => (
+            {secondaryMenuItems.map((item) => {
+              // Hide settings if not logged in
+              if (item.href === '/instellingen' && !isLoggedIn) return null;
+              
+              return (
                 <SidebarMenuItem key={item.label}>
                 <SidebarMenuButton
                     asChild
@@ -88,17 +98,20 @@ export function AppSidebar() {
                     </Link>
                 </SidebarMenuButton>
                 </SidebarMenuItem>
-            ))}
+              )
+            })}
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter>
-        <Button asChild>
-          <Link href="/beoordelen/eigen">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Nieuwe Beoordeling
-          </Link>
-        </Button>
-      </SidebarFooter>
+      {isLoggedIn && (
+        <SidebarFooter>
+          <Button asChild>
+            <Link href="/beoordelen/eigen">
+              <PlusCircle className="mr-2 h-4 w-4" />
+              Nieuwe Beoordeling
+            </Link>
+          </Button>
+        </SidebarFooter>
+      )}
     </Sidebar>
   );
 }
