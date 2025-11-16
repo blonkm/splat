@@ -101,7 +101,6 @@ function LoggedInDashboard() {
     if (!firestore) return;
     
     if (!studenten || studenten.length === 0) {
-        // If there are no students, clear the assessments and stop loading.
         setAllBeoordelingen([]);
         setIsLoadingBeoordelingen(false);
         return;
@@ -324,11 +323,11 @@ function LoggedOutDashboard() {
       <Card className="w-full max-w-md p-6">
         <CardContent className="text-center text-muted-foreground flex flex-col items-center justify-center gap-4">
             <Image 
-              src="https://picsum.photos/seed/splatlogo/256/256"
+              src="https://picsum.photos/seed/splat/256/256"
               alt="SPLAT Logo" 
               width={128} 
               height={128} 
-              data-ai-hint="logo"
+              data-ai-hint="paint splat"
               className="h-32 w-32 rounded-lg" />
             <h2 className="mt-4 text-xl font-semibold text-foreground">Welkom bij de SPLAT Administratie Tool</h2>
             <p className="mt-2">Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
