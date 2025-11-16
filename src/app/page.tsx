@@ -98,7 +98,15 @@ function LoggedInDashboard() {
   const [isLoadingBeoordelingen, setIsLoadingBeoordelingen] = useState(false);
 
   useEffect(() => {
-    if (!firestore || !studenten || studenten.length === 0) return;
+    if (!firestore) return;
+    
+    if (!studenten || studenten.length === 0) {
+        // If there are no students, clear the assessments and stop loading.
+        setAllBeoordelingen([]);
+        setIsLoadingBeoordelingen(false);
+        return;
+    }
+
     setIsLoadingBeoordelingen(true);
     const fetchBeoordelingen = async () => {
         const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
