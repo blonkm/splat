@@ -70,13 +70,11 @@ function LoggedInDashboard() {
   const { activeBeoordelaar } = useActiveUser();
   const firestore = useFirestore();
 
-  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(
-    useMemoFirebase(() => firestore ? collection(firestore, 'studenten') : null, [firestore])
-  );
+  const studentenQuery = useMemoFirebase(() => (firestore && user) ? collection(firestore, 'studenten') : null, [firestore, user]);
+  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(studentenQuery);
 
-  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(
-    useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore])
-  );
+  const kerntakenQuery = useMemoFirebase(() => (firestore && user) ? collection(firestore, 'kerntaken') : null, [firestore, user]);
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
   
   const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithKerntaakId[]>([]);
   const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
