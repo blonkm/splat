@@ -35,9 +35,9 @@ export default function InfoPage() {
              <div className="flex items-start gap-4 p-4 rounded-md border bg-background">
                 <Users className="h-8 w-8 text-blue-600 shrink-0 mt-1" />
                 <div>
-                    <h3 className="font-semibold">Inloggen met echte accounts</h3>
+                    <h3 className="font-semibold">Inloggen met een 'Kiosk-modus'</h3>
                     <p className="text-sm text-muted-foreground">
-                        Het inlogsysteem maakt nu gebruik van Firebase Authentication. Als u inlogt of een account aanmaakt, wordt er een echte gebruiker aangemaakt in het systeem. De rollen (docent, examenfunctionaris) worden momenteel nog wel gesimuleerd op basis van uw e-mailadres.
+                        Het inlogsysteem werkt als een 'kiosk'. U selecteert uw profiel uit een vooraf gedefinieerde lijst. Deze gebruikerslijst wordt lokaal beheerd in de code, niet in Firebase. Dit zorgt voor een eenvoudige en veilige toegang zonder de noodzaak voor het aanmaken van accounts in externe systemen. Uw sessie is wel beveiligd via Firebase Anonieme Authenticatie.
                     </p>
                 </div>
             </div>
