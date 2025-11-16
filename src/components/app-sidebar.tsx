@@ -28,6 +28,7 @@ import {
 import { Button } from "./ui/button";
 import { useUser } from "@/firebase";
 import { useActiveUser } from "@/context/active-user-context";
+import { useEffect, useState } from "react";
 
 const menuItems = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
@@ -49,6 +50,13 @@ export function AppSidebar() {
   const { user } = useUser();
   const { activeBeoordelaar } = useActiveUser();
   const isLoggedIn = !!user && !!activeBeoordelaar;
+  
+  // Hydration fix: delay rendering of role-specific items until client-side mount
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
 
   const isActive = (href: string) => {
     // Special case for some paths to match their sub-paths
@@ -85,8 +93,8 @@ export function AppSidebar() {
               // Hide settings if not logged in
               if (item.href === '/instellingen' && !isLoggedIn) return null;
 
-              // Hide based on role
-              if (item.requiredRole && activeBeoordelaar?.rol !== item.requiredRole) {
+              // Hide based on role, only after client has mounted to prevent hydration errors
+              if (item.requiredRole && (!isClient || activeBeoordelaar?.rol !== item.requiredRole)) {
                 return null;
               }
               
