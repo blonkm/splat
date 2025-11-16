@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -38,6 +37,8 @@ import { nl } from 'date-fns/locale';
 import { collection, doc } from 'firebase/firestore';
 import { addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useToast } from '@/hooks/use-toast';
+import { useActiveUser } from '@/context/active-user-context';
+import Link from 'next/link';
 
 const statusConfig: Record<
   FeedbackStatus,
@@ -60,6 +61,7 @@ const typeConfig: Record<
 
 export default function FeedbackPage() {
   const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -75,11 +77,11 @@ export default function FeedbackPage() {
   };
   
   const handleAddFeedback = (newFeedback: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes'>) => {
-    if (!user || !firestore) return;
+    if (!user || !activeBeoordelaar || !firestore) return;
     const feedbackCollection = collection(firestore, 'feedback');
     const newItem: Omit<FeedbackItem, 'id'> = {
       ...newFeedback,
-      authorId: user.uid,
+      authorId: activeBeoordelaar.id,
       createdAt: new Date().toISOString(),
       comments: [],
       votes: 1,
@@ -94,13 +96,16 @@ export default function FeedbackPage() {
 
   const sortedFeedback = feedbackItems ? [...feedbackItems].sort((a, b) => b.votes - a.votes) : [];
 
-  if (!user) {
+  if (!user || !activeBeoordelaar) {
     return (
        <Card>
         <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
             <div>
                 <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-                <p className="mt-4">Log in om de feedback te bekijken of te geven.</p>
+                <p className="mt-4">Selecteer een gebruiker om de feedback te bekijken of te geven.</p>
+                 <Button asChild variant="link">
+                    <Link href="/login">Ga naar de login pagina</Link>
+                </Button>
             </div>
         </CardContent>
       </Card>
@@ -166,7 +171,7 @@ export default function FeedbackPage() {
                      </div>
                   </div>
                    <CardDescription>
-                    Ingediend door {item.authorId.substring(0, 8)}... - {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: nl })}
+                    Ingediend door {item.authorId} - {formatDistanceToNow(new Date(item.createdAt), { addSuffix: true, locale: nl })}
                   </CardDescription>
                 </CardHeader>
                 <CardContent>

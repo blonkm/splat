@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -33,31 +32,38 @@ import { useToast } from '@/hooks/use-toast';
 import { signOut } from 'firebase/auth';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection } from 'firebase/firestore';
+import { useActiveUser } from '@/context/active-user-context';
+import { useRouter } from 'next/navigation';
 
 
 function UserMenu() {
   const { user, isUserLoading } = useUser();
+  const { activeBeoordelaar, clearActiveBeoordelaar } = useActiveUser();
   const auth = useAuth();
+  const router = useRouter();
 
   const handleLogout = async () => {
     try {
-      await signOut(auth);
+      if (auth.currentUser) {
+        await signOut(auth);
+      }
+      clearActiveBeoordelaar();
+      router.push('/login');
     } catch (error) {
       console.error("Sign-out failed", error);
     }
   };
 
-
   if (isUserLoading) {
     return <div className="h-8 w-24 rounded-full bg-gray-200 animate-pulse" />;
   }
 
-  if (!user) {
+  if (!user || !activeBeoordelaar) {
     return (
         <Button asChild>
           <Link href="/login">
             <LogIn className="mr-2 h-4 w-4" />
-            Inloggen
+            Selecteer Gebruiker
           </Link>
         </Button>
     )
@@ -70,25 +76,24 @@ function UserMenu() {
           variant="ghost"
           className="flex items-center gap-2 rounded-full px-3 py-1 h-auto"
         >
-          <span className="text-sm font-medium">{user.isAnonymous ? 'Anonieme Gebruiker' : (user.displayName || user.email)}</span>
+          <span className="text-sm font-medium">{activeBeoordelaar.naam}</span>
           <UserCircle className="h-6 w-6" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuLabel>
           <p>Ingelogd als</p>
-          <p className="font-normal text-muted-foreground">{user.isAnonymous ? 'Anoniem' : (user.displayName || user.email)}</p>
-          <p className="font-normal text-xs text-muted-foreground pt-1 truncate">UID: {user.uid}</p>
+          <p className="font-normal text-muted-foreground">{activeBeoordelaar.naam}</p>
+           <p className="font-normal text-xs text-muted-foreground pt-1 capitalize">{activeBeoordelaar.rol}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/instellingen">Instellingen</Link>
         </DropdownMenuItem>
-        <DropdownMenuItem>Support</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleLogout}>
           <LogOut className="mr-2 h-4 w-4" />
-          Uitloggen
+          Wisselen van gebruiker
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -98,16 +103,17 @@ function UserMenu() {
 
 function FloatingFeedbackButton() {
     const { user } = useUser();
+    const { activeBeoordelaar } = useActiveUser();
     const firestore = useFirestore();
     const { toast } = useToast();
     const [isFormOpen, setIsFormOpen] = useState(false);
 
     const handleAddFeedback = (newFeedback: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes'>) => {
-        if (!user || !firestore) return;
+        if (!user || !activeBeoordelaar || !firestore) return;
         const feedbackCollection = collection(firestore, 'feedback');
         const newItem: Omit<FeedbackItem, 'id'> = {
             ...newFeedback,
-            authorId: user.uid,
+            authorId: activeBeoordelaar.id, // Use the active assessor's ID
             createdAt: new Date().toISOString(),
             comments: [],
             votes: 1,
@@ -120,7 +126,7 @@ function FloatingFeedbackButton() {
         });
     }
     
-    if (!user) return null;
+    if (!user || !activeBeoordelaar) return null;
 
     return (
         <>

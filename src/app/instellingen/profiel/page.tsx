@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -15,6 +14,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useUser } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useActiveUser } from '@/context/active-user-context';
+import Link from 'next/link';
 
 function ProfileFormSkeleton() {
   return (
@@ -44,41 +45,68 @@ function ProfileFormSkeleton() {
 
 export default function ProfielPage() {
   const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
+  
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [role, setRole] = useState('');
 
   useEffect(() => {
-    if (user) {
-      setName(user.displayName || '');
-      setEmail(user.email || (user.isAnonymous ? 'anoniem@example.com' : ''));
+    if (activeBeoordelaar) {
+      setName(activeBeoordelaar.naam || '');
+      setEmail(activeBeoordelaar.email || '');
+      setRole(activeBeoordelaar.rol || '');
     }
-  }, [user]);
+  }, [activeBeoordelaar]);
 
-  if (!user) {
-    return <ProfileFormSkeleton />;
+  if (!user || !activeBeoordelaar) {
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline">Profiel</CardTitle>
+                <CardDescription>
+                Selecteer een gebruiker om profielgegevens te zien.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-muted-foreground">
+                    Ga naar de loginpagina om een actieve gebruiker te selecteren.
+                </p>
+            </CardContent>
+             <CardFooter>
+                <Button asChild>
+                    <Link href="/login">Naar Login</Link>
+                </Button>
+            </CardFooter>
+        </Card>
+    );
   }
 
   return (
     <div className="space-y-6">
         <Card>
             <CardHeader>
-            <CardTitle className="font-headline">Profiel</CardTitle>
+            <CardTitle className="font-headline">Actief Profiel</CardTitle>
             <CardDescription>
-                Werk hier je persoonlijke gegevens bij. Functie is momenteel niet actief.
+                Dit is de gebruiker die momenteel is geselecteerd voor deze sessie.
             </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
             <div className="space-y-2">
                 <Label htmlFor="name">Naam</Label>
-                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} disabled />
+                <Input id="name" value={name} disabled />
             </div>
             <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled />
+                <Input id="email" type="email" value={email} disabled />
+            </div>
+             <div className="space-y-2">
+                <Label htmlFor="role">Rol</Label>
+                <Input id="role" value={role} disabled className="capitalize"/>
             </div>
             </CardContent>
             <CardFooter>
-            <Button disabled>Opslaan</Button>
+                <p className="text-xs text-muted-foreground">Profielgegevens kunnen niet worden bewerkt.</p>
             </CardFooter>
         </Card>
     </div>

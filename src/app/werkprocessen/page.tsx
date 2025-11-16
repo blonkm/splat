@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -34,6 +33,8 @@ import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useActiveUser } from '@/context/active-user-context';
+import Link from 'next/link';
 
 
 function WerkprocessenSkeleton() {
@@ -126,6 +127,7 @@ function WerkprocessenLijst({ kerntaakId, onEdit }: { kerntaakId: string, onEdit
 
 export default function WerkprocessenPage() {
   const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
@@ -140,6 +142,14 @@ export default function WerkprocessenPage() {
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
 
   const handleEditWerkproces = (werkproces: Werkproces & { kerntaakId: string }) => {
+    if (activeBeoordelaar?.rol !== 'examenfunctionaris') {
+        toast({
+            variant: 'destructive',
+            title: 'Geen permissie',
+            description: 'Alleen een examenfunctionaris mag beoordelaars wijzigen.'
+        });
+        return;
+    }
     setSelectedWerkproces(werkproces);
     setIsEditDialogOpen(true);
   }
@@ -163,7 +173,23 @@ export default function WerkprocessenPage() {
     setSelectedWerkproces(null);
   };
   
-  const isExamenfunctionaris = user && !user.isAnonymous;
+  if (!user || !activeBeoordelaar) {
+     return (
+       <Card>
+        <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
+            <div>
+                <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+                <p className="mt-4">Selecteer een gebruiker om de werkprocessen te bekijken.</p>
+                 <Button asChild variant="link">
+                    <Link href="/login">Ga naar de login pagina</Link>
+                </Button>
+            </div>
+        </CardContent>
+      </Card>
+    )
+  }
+  
+  const isExamenfunctionaris = activeBeoordelaar.rol === 'examenfunctionaris';
 
 
   return (

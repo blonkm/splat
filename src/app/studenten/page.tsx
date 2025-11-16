@@ -34,6 +34,7 @@ import { collection, getDocs, writeBatch, doc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useActiveUser } from '@/context/active-user-context';
 
 
 type SortKey = 'naam' | 'progress';
@@ -72,6 +73,7 @@ export default function StudentenPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const { user, isUserLoading } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
   
   const studentenQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -247,7 +249,7 @@ export default function StudentenPage() {
   
   const isLoading = isUserLoading || isStudentenLoading;
 
-  if (!user && !isUserLoading) {
+  if (!user && !isUserLoading || !activeBeoordelaar) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-center">
         <Card className="w-full max-w-md">
@@ -258,11 +260,11 @@ export default function StudentenPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="mb-4 text-muted-foreground">Log in om de lijst met studenten te zien en te beheren.</p>
+            <p className="mb-4 text-muted-foreground">Selecteer een gebruiker om de lijst met studenten te zien en te beheren.</p>
              <Button asChild>
                 <Link href="/login">
                     <LogIn className="mr-2 h-4 w-4" />
-                    Inloggen
+                    Selecteer Gebruiker
                 </Link>
             </Button>
           </CardContent>

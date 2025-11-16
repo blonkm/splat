@@ -32,12 +32,16 @@ import {
   GraduationCap,
   CheckCircle,
   Edit,
+  LogIn,
 } from 'lucide-react';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useMemo, useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Kerntaak, Beoordeling, Werkproces, Student } from '@/lib/types';
 import { collection, collectionGroup, getDocs, query, where } from 'firebase/firestore';
+import { useActiveUser } from '@/context/active-user-context';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 const getGradeColor = (grade: number) => {
   if (grade < 5.5) return 'destructive';
@@ -62,6 +66,7 @@ type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string; kerntaakNaam:
 
 function LoggedInDashboard() {
   const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
   const firestore = useFirestore();
 
   const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(
@@ -115,12 +120,14 @@ function LoggedInDashboard() {
   }, [allBeoordelingen]);
 
   const filteredBeoordelingen = useMemo(() => {
-    if (!user) return [];
-    if (!user.isAnonymous) {
+    if (!user || !activeBeoordelaar) return [];
+    // Show all if 'examenfunctionaris'
+    if (activeBeoordelaar.rol === 'examenfunctionaris') {
       return allBeoordelingen;
     }
-    return allBeoordelingen.filter(b => b.beoordelaarIds.includes(user.uid));
-  }, [user, allBeoordelingen]);
+    // Filter for 'docent'
+    return allBeoordelingen.filter(b => b.beoordelaarIds.includes(activeBeoordelaar.id));
+  }, [user, activeBeoordelaar, allBeoordelingen]);
 
 
   const averageGrade = (
@@ -253,7 +260,7 @@ function LoggedInDashboard() {
                           >
                             {beoordeling.eindcijfer.toFixed(1)}
                           </Badge>
-                        </TableCell>
+                        </TableCell>geo
                       </TableRow>
                     );
                   })}
@@ -306,25 +313,35 @@ function LoggedInDashboard() {
 
 function LoggedOutDashboard() {
   return (
-    <Card className="flex items-center justify-center h-full">
-      <CardContent className="text-center text-muted-foreground p-6 flex flex-col items-center justify-center gap-4">
-          <Image 
-            src="https://picsum.photos/256/256" 
-            alt="SPLAT Logo" 
-            width={128} 
-            height={128} 
-            data-ai-hint="logo"
-            className="h-32 w-32" />
-          <h2 className="mt-4 text-xl font-semibold">Welkom bij SPLAT</h2>
-          <p className="mt-2">Log in om te beginnen.</p>
-      </CardContent>
-    </Card>
+    <div className="flex items-center justify-center h-full">
+      <Card className="w-full max-w-md p-6">
+        <CardContent className="text-center text-muted-foreground flex flex-col items-center justify-center gap-4">
+            <Image 
+              src="https://picsum.photos/seed/splatlogo/256/256"
+              alt="SPLAT Logo" 
+              width={128} 
+              height={128} 
+              data-ai-hint="logo"
+              className="h-32 w-32 rounded-lg" />
+            <h2 className="mt-4 text-xl font-semibold text-foreground">Welkom bij de SPLAT Administratie Tool</h2>
+            <p className="mt-2">Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
+             <Button asChild className="mt-4">
+                <Link href="/login">
+                    <LogIn className="mr-2 h-4 w-4" />
+                    Selecteer Gebruiker
+                </Link>
+            </Button>
+        </CardContent>
+      </Card>
+    </div>
   )
 }
 
 
 export default function Dashboard() {
   const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
   
-  return user ? <LoggedInDashboard /> : <LoggedOutDashboard />;
+  // Show dashboard if we have a firebase session AND an active user is selected
+  return (user && activeBeoordelaar) ? <LoggedInDashboard /> : <LoggedOutDashboard />;
 }

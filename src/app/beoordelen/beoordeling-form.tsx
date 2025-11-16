@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -42,6 +41,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { collection, doc, query, where, getDocs, Timestamp, onSnapshot } from 'firebase/firestore';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { v4 as uuidv4 } from 'uuid'; // To generate unique IDs
+import { useActiveUser } from '@/context/active-user-context';
 
 type CriteriumScore = {
   score?: number;
@@ -53,27 +53,16 @@ type Mode = 'eigen' | 'samen';
 
 type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string };
 
-// This is a temporary lookup to map a firebase user to a mock 'Beoordelaar'
-// In a real app, this would come from a 'users' collection in Firestore
-const getBeoordelaarFromUser = (user: import('firebase/auth').User | null): Partial<Beoordelaar> | undefined => {
-  if (!user) return undefined;
-  // This is a super naive mapping, just for the prototype
-  if (user.isAnonymous) {
-      return { id: user.uid, rol: 'docent' };
-  }
-  // Assume non-anonymous are 'examenfunctionaris' for now.
-  return { id: user.uid, email: user.email || '', rol: 'examenfunctionaris' };
-}
-
 export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useUser();
+  const { activeBeoordelaar } = useActiveUser();
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const currentBeoordelaar = getBeoordelaarFromUser(user);
+  const currentBeoordelaar = activeBeoordelaar;
   
   const selectedStudentId = studentIdParam;
   const selectedWerkprocesId = werkprocesIdParam;
@@ -337,13 +326,16 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   }
 
 
-  if (!user) {
+  if (!user || !activeBeoordelaar) {
      return (
        <Card>
         <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
             <div>
                 <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-                <p className="mt-4">Log in om een beoordeling te starten.</p>
+                <p className="mt-4">Selecteer een gebruiker om een beoordeling te starten.</p>
+                <Button asChild variant="link">
+                    <Link href="/login">Ga naar de login pagina</Link>
+                </Button>
             </div>
         </CardContent>
       </Card>
@@ -738,5 +730,3 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
-
-    

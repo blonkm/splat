@@ -1,4 +1,3 @@
-
 'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -8,28 +7,34 @@ import { useUser } from '@/firebase';
 import { mockFormulieren } from '@/lib/data';
 import { useMemo } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { useActiveUser } from '@/context/active-user-context';
+import Link from 'next/link';
 
 
 export default function BestandenPage() {
     const { user } = useUser();
+    const { activeBeoordelaar } = useActiveUser();
     
     const beschikbareFormulieren = useMemo(() => {
-        if (!user) return [];
-        // In a real app, role would be a custom claim on the user object.
-        // For this prototype, we'll assume non-anonymous users are 'examenfunctionaris'
-        if (!user.isAnonymous) {
+        if (!user || !activeBeoordelaar) return [];
+        // Show all forms if user is an 'examenfunctionaris'
+        if (activeBeoordelaar.rol === 'examenfunctionaris') {
             return mockFormulieren;
         }
+        // Otherwise, filter out restricted forms
         return mockFormulieren.filter(f => !f.restricted);
-    }, [user]);
+    }, [user, activeBeoordelaar]);
     
-    if (!user) {
+    if (!user || !activeBeoordelaar) {
         return (
            <Card>
             <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
                 <div>
                     <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
-                    <p className="mt-4">Log in om de bestanden te bekijken.</p>
+                    <p className="mt-4">Selecteer een gebruiker om de bestanden te bekijken.</p>
+                     <Button asChild variant="link">
+                        <Link href="/login">Ga naar de login pagina</Link>
+                    </Button>
                 </div>
             </CardContent>
           </Card>
@@ -73,6 +78,11 @@ export default function BestandenPage() {
                         </div>
                     )}
                 </CardContent>
+                 <CardFooter>
+                    <p className="text-xs text-muted-foreground">
+                        Bestanden met de markering 'Vertrouwelijk' zijn alleen zichtbaar voor een examenfunctionaris.
+                    </p>
+                </CardFooter>
             </Card>
         </div>
     );

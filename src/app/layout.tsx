@@ -1,9 +1,9 @@
-
 import type { Metadata } from 'next';
 import './globals.css';
 import { Toaster } from '@/components/ui/toaster';
 import { AppLayout } from '@/components/app-layout';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { ActiveUserProvider } from '@/context/active-user-context';
 
 export const metadata: Metadata = {
   title: 'SPLAT - Administratie Tool',
@@ -24,7 +24,9 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-          <AppLayout>{children}</AppLayout>
+          <ActiveUserProvider>
+            <AppLayout>{children}</AppLayout>
+          </ActiveUserProvider>
         </FirebaseClientProvider>
         <Toaster />
       </body>
