@@ -43,6 +43,8 @@ export default function SelectUserPage() {
     }
   };
 
+  const actieveBeoordelaars = mockBeoordelaars.filter(b => b.actief !== false);
+
   return (
     <div className="flex h-full min-h-[calc(100vh-8rem)] items-center justify-center p-4">
       <Card className="w-full max-w-2xl">
@@ -56,7 +58,7 @@ export default function SelectUserPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {mockBeoordelaars.map((beoordelaar) => (
+          {actieveBeoordelaars.map((beoordelaar) => (
             <Button
               key={beoordelaar.id}
               variant="outline"

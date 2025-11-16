@@ -1,6 +1,7 @@
 
 
 
+
 export interface Criterium {
   id: string;
   omschrijving: string;
@@ -34,6 +35,7 @@ export interface Beoordelaar {
   organisatie: string;
   email: string;
   rol: 'docent' | 'examenfunctionaris';
+  actief?: boolean;
 }
 
 export type ExamenType = 'proefexamen' | 'examen' | 'herkansing';
