@@ -33,7 +33,8 @@ import { signOut } from 'firebase/auth';
 import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { collection } from 'firebase/firestore';
 import { useActiveUser } from '@/context/active-user-context';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
+import MaintenancePage from '@/app/maintenance/page';
 
 
 function UserMenu() {
@@ -160,6 +161,21 @@ export function AppLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const { activeBeoordelaar } = useActiveUser();
+  const pathname = usePathname();
+  
+  const inMaintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === 'true';
+  const canBypassMaintenance = activeBeoordelaar?.rol === 'examenfunctionaris';
+  
+  if (inMaintenanceMode && !canBypassMaintenance && pathname !== '/maintenance' && pathname !== '/login') {
+    return <MaintenancePage />;
+  }
+
+  // Prevent sidebar and header on login and maintenance pages
+  if (pathname === '/login' || pathname === '/maintenance') {
+    return <main className="flex flex-1 flex-col">{children}</main>;
+  }
+
   return (
       <SidebarProvider>
         <AppSidebar />

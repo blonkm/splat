@@ -31,6 +31,23 @@ const nextConfig: NextConfig = {
       }
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: '/maintenance',
+        destination: '/',
+        permanent: false,
+        // Only redirect if maintenance mode is not active
+        missing: [
+          {
+            type: 'env',
+            key: 'NEXT_PUBLIC_MAINTENANCE_MODE',
+            value: 'true',
+          },
+        ],
+      },
+    ]
+  },
 };
 
 export default nextConfig;
