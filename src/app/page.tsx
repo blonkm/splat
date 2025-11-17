@@ -319,26 +319,22 @@ function LoggedInDashboard() {
 
 function LoggedOutDashboard() {
   return (
-    <div className="flex items-center justify-center h-full">
-      <Card className="w-full max-w-md p-6">
-        <CardContent className="text-center text-muted-foreground flex flex-col items-center justify-center gap-4">
-            <Image 
-              src="https://storage.googleapis.com/studio-images-prod/projects/d4a27572-c283-4720-94e4-712e09c85779/logo_with_text.png"
-              alt="SPLAT Logo" 
-              width={128} 
-              height={128} 
-              className="h-32 w-32" />
-            <h2 className="mt-2 text-xl font-semibold text-foreground">SPLAT</h2>
-            <p className="mt-2">Welkom bij de SPLAT Administratie Tool</p>
-            <p>Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
-             <Button asChild className="mt-4">
-                <Link href="/login">
-                    <LogIn className="mr-2 h-4 w-4" />
-                    Login
-                </Link>
-            </Button>
-        </CardContent>
-      </Card>
+    <div className="flex flex-col items-center justify-center h-full">
+      <Image 
+          src="/images/logo.png"
+          alt="SPLAT Logo" 
+          width={128} 
+          height={128} 
+          className="h-32 w-32" />
+        <span className="font-semibold text-xl mt-2">SPLAT</span>
+      <h2 className="mt-6 text-xl font-semibold text-foreground">Welkom bij de SPLAT Administratie Tool</h2>
+      <p className="text-muted-foreground mt-2">Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
+        <Button asChild className="mt-6">
+        <Link href="/login">
+            <LogIn className="mr-2 h-4 w-4" />
+            Login
+        </Link>
+        </Button>
     </div>
   )
 }
