@@ -99,6 +99,7 @@ function LoggedInDashboard() {
   useEffect(() => {
     if (!firestore) return;
     
+    // If studenten is null or empty, reset beoordelingen and stop.
     if (!studenten || studenten.length === 0) {
         setAllBeoordelingen([]);
         setIsLoadingBeoordelingen(false);
@@ -322,7 +323,7 @@ function LoggedOutDashboard() {
       <Card className="w-full max-w-md p-6">
         <CardContent className="text-center text-muted-foreground flex flex-col items-center justify-center gap-4">
             <Image 
-              src="/images/logo.png"
+              src="https://storage.googleapis.com/studio-images-prod/projects/d4a27572-c283-4720-94e4-712e09c85779/logo_with_text.png"
               alt="SPLAT Logo" 
               width={128} 
               height={128} 
@@ -333,7 +334,7 @@ function LoggedOutDashboard() {
              <Button asChild className="mt-4">
                 <Link href="/login">
                     <LogIn className="mr-2 h-4 w-4" />
-                    Selecteer Gebruiker
+                    Login
                 </Link>
             </Button>
         </CardContent>
