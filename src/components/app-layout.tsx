@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import { AppSidebar } from '@/components/app-sidebar';
 import { useUser, useAuth, useFirestore } from '@/firebase';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import FeedbackForm from '@/app/feedback/feedback-form';
 import { FeedbackItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -163,15 +163,40 @@ export function AppLayout({
 }>) {
   const { activeBeoordelaar } = useActiveUser();
   const pathname = usePathname();
+  const router = useRouter();
+
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
   
   const inMaintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === 'true';
   const canBypassMaintenance = activeBeoordelaar?.rol === 'examenfunctionaris';
+
+  useEffect(() => {
+    if (isClient && inMaintenanceMode && !canBypassMaintenance && pathname !== '/maintenance' && pathname !== '/login') {
+      router.replace('/maintenance');
+    }
+    if (isClient && !inMaintenanceMode && pathname === '/maintenance') {
+      router.replace('/');
+    }
+  }, [isClient, inMaintenanceMode, canBypassMaintenance, pathname, router]);
+
+  // Render nothing on server or during redirect
+  if (!isClient) {
+    return null;
+  }
   
-  if (inMaintenanceMode && !canBypassMaintenance && pathname !== '/maintenance' && pathname !== '/login') {
-    return <MaintenancePage />;
+  if (inMaintenanceMode && !canBypassMaintenance) {
+    // Only render the maintenance page or login page
+    if (pathname === '/maintenance' || pathname === '/login') {
+      return <main className="flex flex-1 flex-col">{children}</main>;
+    }
+    // Render nothing else while redirecting
+    return null;
   }
 
-  // Prevent sidebar and header on login and maintenance pages
+  // Prevent sidebar and header on login and maintenance pages in normal mode
   if (pathname === '/login' || pathname === '/maintenance') {
     return <main className="flex flex-1 flex-col">{children}</main>;
   }
