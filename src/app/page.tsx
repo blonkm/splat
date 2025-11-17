@@ -87,7 +87,8 @@ function LoggedInDashboard() {
             return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithKerntaakId));
         });
         const werkprocessenArrays = await Promise.all(werkprocessenPromises);
-        setAllWerkprocessen(werkprocessenArrays.flat());
+        const allWps: WerkprocesWithKerntaakId[] = werkprocessenArrays.flat();
+        setAllWerkprocessen(allWps);
         setIsLoadingWerkprocessen(false);
     }
     fetchAll();
@@ -327,7 +328,7 @@ function LoggedOutDashboard() {
           height={128} 
           className="h-32 w-32" />
         <span className="font-semibold text-xl mt-2">SPLAT</span>
-      <h2 className="mt-6 text-xl font-semibold text-foreground">Welkom bij de SPLAT Administratie Tool</h2>
+      <h2 className="mt-6 text-xl font-semibold text-foreground">Welkom bij de SPL Administratie Tool (SPLAT)</h2>
       <p className="text-muted-foreground mt-2">Selecteer een gebruiker om te beginnen met het invoeren van beoordelingen.</p>
         <Button asChild className="mt-6">
         <Link href="/login">
