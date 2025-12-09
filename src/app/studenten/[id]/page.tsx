@@ -96,6 +96,11 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
             <div className='flex-1'>
                 <p className="font-medium capitalize">{type}</p>
+                 {/* DEBUG BLOCK START */}
+                <div className="my-2 p-2 bg-gray-200 dark:bg-gray-700 rounded text-xs">
+                    <pre>DEBUG: Aantal ontvangen: {assessments.length}</pre>
+                </div>
+                {/* DEBUG BLOCK END */}
                 <div className="text-xs text-muted-foreground flex items-center gap-2">
                     {/* CORRECTED LOGIC: Always show the actual count of individual assessments */}
                     <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
