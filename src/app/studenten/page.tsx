@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useMemo, useRef } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { PlusCircle, ArrowUpDown, Upload, LogIn, Download, MailCheck, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,7 +40,7 @@ import {
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useUser, useCollection, useMemoFirebase } from '@/firebase';
-import { Student } from '@/lib/types';
+import { Student, Werkproces, Beoordeling, Kerntaak } from '@/lib/types';
 import { collection, getDocs, writeBatch, doc, deleteDoc, query, getDoc } from 'firebase/firestore';
 import { StudentForm } from './student-form';
 import { useToast } from '@/hooks/use-toast';
@@ -93,6 +94,36 @@ export default function StudentenPage() {
   }, [firestore]);
   
   const { data: studenten, isLoading: isStudentenLoading, refetch: refetchStudenten } = useCollection<Student>(studentenQuery);
+
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
+
+  const [allWerkprocessen, setAllWerkprocessen] = useState<Werkproces[]>([]);
+  const [allBeoordelingen, setAllBeoordelingen] = useState<Beoordeling[]>([]);
+  const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(false);
+
+  useEffect(() => {
+    if (!firestore || !kerntaken || !studenten) return;
+
+    setIsLoadingSubcollections(true);
+    const fetchAll = async () => {
+      // Fetch all werkprocessen
+      const werkprocessenPromises = kerntaken.map(kt => getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`)));
+      const werkprocessenSnapshots = await Promise.all(werkprocessenPromises);
+      const fetchedWPs = werkprocessenSnapshots.flatMap(snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Werkproces)));
+      setAllWerkprocessen(fetchedWPs);
+      
+      // Fetch all beoordelingen for all students
+      const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
+      const beoordelingenSnapshots = await Promise.all(beoordelingenPromises);
+      const fetchedBeoordelingen = beoordelingenSnapshots.flatMap(snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
+      setAllBeoordelingen(fetchedBeoordelingen);
+
+      setIsLoadingSubcollections(false);
+    }
+    fetchAll();
+
+  }, [firestore, kerntaken, studenten]);
+
 
   const handleAddStudent = async (data: Omit<Student, 'id'>) => {
     if (!firestore || !user) return;
@@ -222,13 +253,24 @@ export default function StudentenPage() {
   };
 
   const studentsWithProgress = useMemo(() => {
-    if (!studenten) return [];
+    if (!studenten || allWerkprocessen.length === 0) return [];
+    
+    const totalProcessen = allWerkprocessen.length;
+
     return studenten.map(student => {
-      // TODO: Replace this with a real progress calculation based on live data
-      const progress = 0; 
+      const studentBeoordelingen = allBeoordelingen.filter(b => b.studentId === student.id);
+      
+      const afgerondeProcessen = new Set(
+        studentBeoordelingen
+          .filter(b => b.type === 'gezamenlijk' && b.status !== 'concept')
+          .map(b => b.werkprocesId)
+      ).size;
+      
+      const progress = totalProcessen > 0 ? (afgerondeProcessen / totalProcessen) * 100 : 0;
+      
       return { ...student, id: student.id, progress, naam: `${student.voornaam} ${student.achternaam}` };
     });
-  }, [studenten]);
+  }, [studenten, allWerkprocessen, allBeoordelingen]);
 
   const sortedStudents = useMemo(() => {
     let sortableItems = [...studentsWithProgress];
@@ -319,7 +361,7 @@ export default function StudentenPage() {
     }
   };
 
-  const isLoading = isUserLoading || isStudentenLoading;
+  const isLoading = isUserLoading || isStudentenLoading || isKerntakenLoading || isLoadingSubcollections;
 
   if (!user && !isUserLoading || !activeBeoordelaar) {
     return (
@@ -475,5 +517,3 @@ export default function StudentenPage() {
     </>
   );
 }
-
-    
