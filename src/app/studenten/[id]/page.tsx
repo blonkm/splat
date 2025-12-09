@@ -52,7 +52,9 @@ const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
   }
 }
 
-function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[], werkprocesId: string) {
+function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[] | null, werkprocesId: string) {
+    if (!studentBeoordelingen) return { proefexamen: [], examen: [], herkansing: [] };
+    
     const proefexamen = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'proefexamen');
     const examen = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'examen');
     const herkansing = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'herkansing');
@@ -67,6 +69,8 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
     const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
 
+    const canDoJointAssessment = individueleBeoordelingen.length >= 2;
+
     const getButtonLink = (beoordeling?: Beoordeling) => {
         let base = '/beoordelen/eigen';
         const params = new URLSearchParams({
@@ -75,22 +79,23 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
             examenType: type,
         });
 
-        if (gezamenlijkeBeoordeling || individueleBeoordelingen.length >= 2) {
+        // If a joint assessment is possible or already exists, the primary action is 'gezamenlijk'
+        if (canDoJointAssessment || gezamenlijkeBeoordeling) {
              base = '/beoordelen/gezamenlijk';
         }
         
-        if (beoordeling && isExamenfunctionaris) {
+        // EF can always edit a specific individual assessment
+        if (beoordeling && isExamenfunctionaris && beoordeling.type === 'individueel') {
              params.set('beoordelingId', beoordeling.id);
-             base = '/beoordelen/eigen'; // EF always edits in 'eigen' mode
+             base = '/beoordelen/eigen';
         }
 
         return `${base}?${params.toString()}`;
     }
     
-    const getButtonText = (beoordeling?: Beoordeling) => {
-        if (beoordeling) {
-             return isExamenfunctionaris ? 'Bewerken' : 'Details';
-        }
+    const getButtonText = () => {
+        if (gezamenlijkeBeoordeling) return 'Details';
+        if (canDoJointAssessment) return 'Start Gezamenlijk';
         return 'Start Beoordeling';
     }
 
@@ -142,13 +147,13 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="sm">
-                            {isExamenfunctionaris ? <Pencil className="h-4 w-4" /> : getButtonText(displayBeoordeling) }
+                            {getButtonText()}
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
                          <DropdownMenuItem asChild>
-                            <Link href={getButtonLink(gezamenlijkeBeoordeling || individueleBeoordelingen[0])}>
-                                { getButtonText(gezamenlijkeBeoordeling || individueleBeoordelingen[0]) }
+                            <Link href={getButtonLink()}>
+                                {getButtonText()}
                             </Link>
                         </DropdownMenuItem>
                         {isExamenfunctionaris && individueleBeoordelingen.map(b => {
@@ -470,7 +475,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((werkproces) => {
-                      const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen || [], werkproces.id);
+                      const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id);
 
                       return (
                         <li
