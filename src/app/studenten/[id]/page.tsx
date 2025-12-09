@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -27,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { format } from 'date-fns';
 import { doc, collection, getDocs } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useActiveUser } from '@/context/active-user-context';
 
 type StudentProfilePageProps = {
   params: { id: string };
@@ -59,30 +60,44 @@ function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[], werk
 }
 
 function AssessmentRow({ studentId, werkprocesId, assessments, type }: { studentId: string, werkprocesId: string, assessments: Beoordeling[], type: ExamenType }) {
+    const { activeBeoordelaar } = useActiveUser();
+    const isExamenfunctionaris = activeBeoordelaar?.rol === 'examenfunctionaris';
+
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
     const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
 
-    const getButtonLink = () => {
-        const params = `?studentId=${studentId}&werkprocesId=${werkprocesId}&examenType=${type}`;
+    const getButtonLink = (beoordeling?: Beoordeling) => {
+        let base = '/beoordelen/eigen';
+        const params = new URLSearchParams({
+            studentId: studentId,
+            werkprocesId: werkprocesId,
+            examenType: type,
+        });
+
         if (gezamenlijkeBeoordeling || individueleBeoordelingen.length >= 2) {
-             return `/beoordelen/gezamenlijk${params}`;
+             base = '/beoordelen/gezamenlijk';
         }
-        if (individueleBeoordelingen.length > 0) {
-            return `/beoordelen/eigen${params}`;
+        
+        if (beoordeling && isExamenfunctionaris) {
+             params.set('beoordelingId', beoordeling.id);
+             base = '/beoordelen/eigen'; // EF always edits in 'eigen' mode
         }
-        return `/beoordelen/eigen${params}`;
+
+        return `${base}?${params.toString()}`;
     }
     
-    const getButtonText = () => {
-        if (displayBeoordeling) return 'Details';
+    const getButtonText = (beoordeling?: Beoordeling) => {
+        if (beoordeling) {
+             return isExamenfunctionaris ? 'Bewerken' : 'Details';
+        }
         return 'Start Beoordeling';
     }
 
 
     return (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
-            <div>
+            <div className='flex-1'>
                 <p className="font-medium capitalize">{type}</p>
                 <div className="text-xs text-muted-foreground flex items-center gap-2">
                     <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
@@ -124,11 +139,27 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                 ) : (
                     <Badge variant="outline" className="w-16 justify-center py-1 text-sm">N.v.t.</Badge>
                 )}
-                <Button asChild variant="outline" size="sm">
-                    <Link href={getButtonLink()}>
-                       {getButtonText()}
-                    </Link>
-                </Button>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm">
+                            {isExamenfunctionaris ? <Pencil className="h-4 w-4" /> : getButtonText(displayBeoordeling) }
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent>
+                        <DropdownMenuItem asChild>
+                            <Link href={getButtonLink(gezamenlijkeBeoordeling || individueleBeoordelingen[0])}>
+                                { getButtonText(gezamenlijkeBeoordeling || individueleBeoordelingen[0]) }
+                            </Link>
+                        </DropdownMenuItem>
+                        {isExamenfunctionaris && individueleBeoordelingen.map(b => (
+                            <DropdownMenuItem key={b.id} asChild>
+                                <Link href={getButtonLink(b)}>
+                                    Bewerk indiv. ({b.beoordelaarIds[0]})
+                                </Link>
+                            </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </div>
     )
@@ -411,9 +442,9 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
             <div className="flex items-center justify-center h-48 text-center text-muted-foreground">
                 <p>Beoordelingen worden geladen...</p>
             </div>
-          ) : studentBeoordelingen.length === 0 ? (
+          ) : allWerkprocessen.length === 0 && !isLoading ? (
             <div className="flex items-center justify-center h-48 text-center text-muted-foreground border-2 border-dashed rounded-lg">
-                <p>Er zijn nog geen beoordelingen ingevoerd voor deze student.</p>
+                <p>Er zijn nog geen werkprocessen geconfigureerd. Voeg deze eerst toe.</p>
             </div>
           ) : (
           <Accordion type="multiple" defaultValue={kerntaken.map(kt => kt.id)} className="w-full">
@@ -425,7 +456,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((werkproces) => {
-                      const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id);
+                      const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen || [], werkproces.id);
 
                       return (
                         <li

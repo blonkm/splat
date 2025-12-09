@@ -27,7 +27,7 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import type { Student, Werkproces, Kerntaak, Criterium, Beoordeling, ExamenType, Beoordelaar } from '@/lib/types';
-import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste } from 'lucide-react';
+import { FileWarning, CheckCircle, Users, User, AlertTriangle, MessageSquare, Calendar as CalendarIcon, Info, ClipboardPaste, Pencil } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import Link from 'next/link';
@@ -42,6 +42,7 @@ import { collection, doc, query, where, getDocs, Timestamp, onSnapshot } from 'f
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { v4 as uuidv4 } from 'uuid'; // To generate unique IDs
 import { useActiveUser } from '@/context/active-user-context';
+import { mockBeoordelaars } from '@/lib/data';
 
 type CriteriumScore = {
   score?: number;
@@ -53,7 +54,7 @@ type Mode = 'eigen' | 'samen';
 
 type WerkprocesWithKerntaakId = Werkproces & { kerntaakId: string };
 
-export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType }) {
+export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesIdParam, examenTypeParam, beoordelingIdParam }: { modeParam: Mode, studentIdParam?: string, werkprocesIdParam?: string, examenTypeParam?: ExamenType, beoordelingIdParam?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -67,6 +68,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const selectedStudentId = studentIdParam;
   const selectedWerkprocesId = werkprocesIdParam;
   const selectedExamenType = examenTypeParam;
+  const selectedBeoordelingId = beoordelingIdParam;
   const mode = modeParam;
   
   const [scores, setScores] = useState<Scores>({});
@@ -137,23 +139,16 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   
   const existingBeoordeling = useMemo(() => {
     if (!currentBeoordelaar) return undefined;
+
     if (mode === 'eigen') {
-        const ownAssessment = individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id!));
-        if (ownAssessment) return ownAssessment;
-
-        // Examenfunctionaris can 'take over' an assessment slot if it's not theirs
-        if (currentBeoordelaar.rol === 'examenfunctionaris' && individueleBeoordelingen.length < 2) {
-            return undefined; // Allows EF to create a new one
-        }
-        if (currentBeoordelaar.rol === 'examenfunctionaris' && individueleBeoordelingen.length > 0) {
-            // EF can edit the first one they find if they need to
-            return individueleBeoordelingen[0];
-        }
-
-        return ownAssessment;
+      if (selectedBeoordelingId) {
+        return individueleBeoordelingen.find(b => b.id === selectedBeoordelingId);
+      }
+      return individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id!));
     }
+    
     return gezamenlijkeBeoordeling;
-  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, currentBeoordelaar]);
+  }, [mode, individueleBeoordelingen, gezamenlijkeBeoordeling, currentBeoordelaar, selectedBeoordelingId]);
   
   useEffect(() => {
     if (existingBeoordeling) {
@@ -166,7 +161,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       setOpmerking('');
       setAfnameDatum(new Date());
     }
-  }, [mode, existingBeoordeling, selectedStudentId, selectedWerkprocesId, selectedExamenType]);
+  }, [existingBeoordeling]);
 
 
   const selectedStudent: Student | undefined = useMemo(
@@ -174,15 +169,20 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     [selectedStudentId, studenten]
   );
   
-  const handleSelectionChange = (key: 'studentId' | 'werkprocesId' | 'examenType', value: string) => {
+  const handleSelectionChange = (key: 'studentId' | 'werkprocesId' | 'examenType' | 'beoordelingId', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set(key, value);
     if (key === 'studentId') {
       params.delete('werkprocesId'); // Reset werkproces when student changes
       params.delete('examenType');
+      params.delete('beoordelingId');
     }
     if (key === 'werkprocesId') {
         params.delete('examenType');
+        params.delete('beoordelingId');
+    }
+     if (key === 'examenType') {
+        params.delete('beoordelingId');
     }
     router.push(`${pathname}?${params.toString()}`);
   }
@@ -259,13 +259,9 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     let beoordelingId: string;
 
     if (mode === 'eigen') {
-        if (existingBeoordeling && currentBeoordelaar.rol !== 'examenfunctionaris') {
+        if (existingBeoordeling) {
             beoordelingId = existingBeoordeling.id;
-            beoordelaars = existingBeoordeling.beoordelaarIds;
-        } else if (existingBeoordeling && currentBeoordelaar.rol === 'examenfunctionaris') {
-             // EF takes over an existing assessment
-            beoordelingId = existingBeoordeling.id;
-            beoordelaars = [currentBeoordelaar.id!];
+            beoordelaars = existingBeoordeling.beoordelaarIds; // Keep original assessor(s)
         } else {
             // New assessment
             beoordelingId = uuidv4();
@@ -344,6 +340,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   
   const [b1, b2, ...otherBeoordelingen] = individueleBeoordelingen;
 
+  const isExamenfunctionaris = activeBeoordelaar.rol === 'examenfunctionaris';
 
   const pageTitle = mode === 'eigen' ? "Eigen Beoordeling" : "Gezamenlijke Beoordeling";
   const pageDescription = mode === 'eigen' 
@@ -453,6 +450,29 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
             </PopoverContent>
           </Popover>
         </div>
+        
+        {isExamenfunctionaris && mode === 'eigen' && individueleBeoordelingen.length > 0 && (
+          <div className="lg:col-span-4">
+             <Label htmlFor="beoordeling-select">Beoordeling Bewerken (EF)</Label>
+            <Select value={selectedBeoordelingId} onValueChange={(v) => handleSelectionChange('beoordelingId', v)}>
+                <SelectTrigger id="beoordeling-select" className="border-amber-500 bg-amber-50">
+                <SelectValue placeholder="Selecteer een specifieke beoordeling om te bewerken..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Mijn eigen beoordeling</SelectItem>
+                  {individueleBeoordelingen.map(b => {
+                    const beoordelaar = mockBeoordelaars.find(be => be.id === b.beoordelaarIds[0]);
+                    return (
+                        <SelectItem key={b.id} value={b.id}>
+                            Beoordeling van {beoordelaar?.naam || 'Onbekend'} ({format(new Date(b.datum), 'dd-MM-yyyy')})
+                        </SelectItem>
+                    )
+                  })}
+                </SelectContent>
+            </Select>
+          </div>
+        )}
+
       </div>
       
       {selectedWerkproces && selectedStudent && selectedExamenType ? (
@@ -691,6 +711,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
               </CardContent>
               <CardFooter className="flex flex-col gap-2">
                 <Button className="w-full" disabled={!canSubmit || (mode === 'samen' && !canDoJointAssessment) || isFinalized} onClick={handleSave}>
+                  <Pencil className="mr-2 h-4 w-4" />
                   {mode === 'eigen' ? 'Concept Opslaan' : 'Definitief Opslaan'}
                 </Button>
                 
@@ -731,5 +752,3 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
-
-  

@@ -46,6 +46,10 @@ export default function EigenBeoordelingPage({
     typeof searchParams.examenType === 'string'
       ? (searchParams.examenType as ExamenType)
       : undefined;
+  const beoordelingId =
+      typeof searchParams.beoordelingId === 'string'
+      ? searchParams.beoordelingId
+      : undefined;
 
   return (
     <Suspense fallback={<BeoordelingFormSkeleton />}>
@@ -54,6 +58,7 @@ export default function EigenBeoordelingPage({
         studentIdParam={studentId}
         werkprocesIdParam={werkprocesId}
         examenTypeParam={examenType}
+        beoordelingIdParam={beoordelingId}
       />
     </Suspense>
   );
