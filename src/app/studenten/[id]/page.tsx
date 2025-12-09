@@ -223,33 +223,43 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
 
   const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithDetails[]>([]);
   const [allCriteria, setAllCriteria] = useState<CriteriumWithWerkproces[]>([]);
-  const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(false);
+  const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(true);
 
   useEffect(() => {
-    if (!firestore || !kerntaken) return;
+    if (!firestore || areKerntakenLoading) return;
+    if (!kerntaken) {
+        setIsLoadingSubcollections(false);
+        return;
+    }
     
     setIsLoadingSubcollections(true);
     const fetchSubcollections = async () => {
-      const werkprocessenPromises = kerntaken.map(async (kt) => {
-        const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
-        return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithDetails));
-      });
-      const werkprocessenArrays = await Promise.all(werkprocessenPromises);
-      const fetchedWPs = werkprocessenArrays.flat();
-      setAllWerkprocessen(fetchedWPs);
+      try {
+        const werkprocessenPromises = kerntaken.map(async (kt) => {
+            const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+            return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithDetails));
+        });
+        const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+        const fetchedWPs = werkprocessenArrays.flat();
+        setAllWerkprocessen(fetchedWPs);
 
-      const criteriaPromises = fetchedWPs.map(async (wp) => {
-          const criteriaSnapshot = await getDocs(collection(firestore, `kerntaken/${wp.kerntaakId}/werkprocessen/${wp.id}/criteria`));
-          return criteriaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), werkprocesId: wp.id } as CriteriumWithWerkproces));
-      });
-      const criteriaArrays = await Promise.all(criteriaPromises);
-      setAllCriteria(criteriaArrays.flat());
-
-      setIsLoadingSubcollections(false);
+        if (fetchedWPs.length > 0) {
+            const criteriaPromises = fetchedWPs.map(async (wp) => {
+                const criteriaSnapshot = await getDocs(collection(firestore, `kerntaken/${wp.kerntaakId}/werkprocessen/${wp.id}/criteria`));
+                return criteriaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), werkprocesId: wp.id } as CriteriumWithWerkproces));
+            });
+            const criteriaArrays = await Promise.all(criteriaPromises);
+            setAllCriteria(criteriaArrays.flat());
+        }
+      } catch (error) {
+        console.error("Error fetching subcollections:", error);
+      } finally {
+        setIsLoadingSubcollections(false);
+      }
     }
 
     fetchSubcollections();
-  }, [firestore, kerntaken]);
+  }, [firestore, kerntaken, areKerntakenLoading]);
 
   
   const escapeCSV = (str: string | number | undefined | null) => {
@@ -377,15 +387,16 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     return <StudentProfileSkeleton />;
   }
   
-  if (!student && !isStudentLoading) {
-    notFound();
+  if (!student) {
+    if (!isStudentLoading) {
+        notFound();
+    }
+    return <StudentProfileSkeleton />;
   }
 
   const getWerkprocesDisplayName = (wp: WerkprocesWithDetails) => {
     return `${wp.id} ${wp.naam} (${wp.kerntaakNaam})`;
   }
-
-  if (!student) return <StudentProfileSkeleton />;
 
 
   return (
@@ -483,3 +494,5 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     </div>
   );
 }
+
+    
