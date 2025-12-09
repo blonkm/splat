@@ -63,8 +63,6 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     
-    // The main assessment to display details from (final grade, date, etc.)
-    // Prioritize the joint assessment, otherwise show the latest individual one.
     const displayBeoordeling = gezamenlijkeBeoordeling || [...individueleBeoordelingen].sort((a, b) => new Date(b.datum).getTime() - new Date(a.datum).getTime())[0];
     
     const canDoJointAssessment = individueleBeoordelingen.length >= 2;
@@ -76,13 +74,11 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
             werkprocesId: werkprocesId,
             examenType: type,
         });
-
-        // If a joint assessment is possible or already exists, the primary action is 'gezamenlijk'
-        if (canDoJointAssessment || gezamenlijkeBeoordeling) {
+        
+        if (gezamenlijkeBeoordeling || canDoJointAssessment) {
              base = '/beoordelen/gezamenlijk';
         }
         
-        // EF can always edit a specific individual assessment, this overrides the 'gezamenlijk' link
         if (beoordeling && isExamenfunctionaris && beoordeling.type === 'individueel') {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
@@ -94,9 +90,8 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const getButtonText = () => {
         if (gezamenlijkeBeoordeling) return 'Details Bekijken';
         if (canDoJointAssessment) return 'Gezamenlijk Afronden';
-        return 'Beoordelen';
+        return 'Start Beoordeling';
     }
-
 
     return (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
@@ -206,15 +201,16 @@ type WerkprocesWithDetails = Werkproces & { kerntaakId: string; kerntaakNaam: st
 type CriteriumWithWerkproces = Criterium & { werkprocesId: string };
 
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
-  const { user } = useUser();
+  const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
   
   const studentId = params.id;
   
   const studentDocRef = useMemoFirebase(() => {
-    if (!firestore || !studentId) return null;
+    // Wait until auth is resolved and we have a user
+    if (!firestore || !studentId || isUserLoading || !user) return null;
     return doc(firestore, `studenten/${studentId}`);
-  }, [firestore, studentId]);
+  }, [firestore, studentId, isUserLoading, user]);
 
   const { data: student, isLoading: isStudentLoading } = useDoc<Student>(studentDocRef);
   
@@ -222,8 +218,11 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const [areBeoordelingenLoading, setAreBeoordelingenLoading] = useState(true);
 
   useEffect(() => {
-      if (!firestore || !studentId) {
-          setAreBeoordelingenLoading(false);
+      // Wait for auth and firestore to be ready
+      if (!firestore || !studentId || isUserLoading || !user) {
+          if (!isUserLoading) { // if auth check is done and still no user
+            setAreBeoordelingenLoading(false);
+          }
           return;
       }
       setAreBeoordelingenLoading(true);
@@ -238,7 +237,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       });
 
       return () => unsubscribe();
-  }, [firestore, studentId]);
+  }, [firestore, studentId, isUserLoading, user]);
 
 
   const { data: kerntaken, isLoading: areKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
@@ -394,7 +393,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       downloadCSV(csvString, `resultaten_eindcijfers_${student.id}.csv`);
   };
   
-  if (!user) {
+  if (!user && !isUserLoading) {
     return (
        <Card>
         <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
@@ -407,7 +406,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     )
   }
 
-  const isLoading = isStudentLoading || areBeoordelingenLoading || areKerntakenLoading || isLoadingSubcollections;
+  const isLoading = isUserLoading || isStudentLoading || areBeoordelingenLoading || areKerntakenLoading || isLoadingSubcollections;
 
   if (isLoading) {
     return <StudentProfileSkeleton />;
