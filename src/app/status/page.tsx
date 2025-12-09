@@ -47,66 +47,63 @@ export default function StatusPage() {
 
 
   const handleDataMigration = async () => {
-      if (!firestore) {
-          toast({ variant: 'destructive', title: 'Fout', description: 'Firestore is niet beschikbaar.'});
-          return;
-      }
-      setIsMigrating(true);
-      let studentenCount = 0;
-      let beoordelingenUpdated = 0;
+    if (!firestore) {
+        toast({ variant: 'destructive', title: 'Fout', description: 'Firestore is niet beschikbaar.'});
+        return;
+    }
+    setIsMigrating(true);
+    let studentenCount = 0;
+    let beoordelingenUpdated = 0;
 
-      try {
-          const studentenSnapshot = await getDocs(collection(firestore, 'studenten'));
-          studentenCount = studentenSnapshot.size;
+    try {
+        const studentenSnapshot = await getDocs(collection(firestore, 'studenten'));
+        studentenCount = studentenSnapshot.size;
 
-          const batchPromises = studentenSnapshot.docs.map(async (studentDoc) => {
-              const batch = writeBatch(firestore);
-              let hasUpdatesInBatch = false;
+        const batch = writeBatch(firestore);
+        
+        const allBeoordelingenPromises = studentenSnapshot.docs.map(studentDoc => 
+            getDocs(collection(firestore, `studenten/${studentDoc.id}/beoordelingen`))
+        );
+        const allBeoordelingenSnapshots = await Promise.all(allBeoordelingenPromises);
 
-              const beoordelingenRef = collection(firestore, `studenten/${studentDoc.id}/beoordelingen`);
-              const beoordelingenSnapshot = await getDocs(beoordelingenRef);
-              
-              beoordelingenSnapshot.forEach((beoordelingDoc) => {
-                  const data = beoordelingDoc.data() as Beoordeling;
-                  const update: Partial<Beoordeling> = {};
-                  
-                  if (!data.type) {
-                      update.type = 'individueel'; // Default naar 'individueel'
-                  }
-                  if (!data.status) {
-                      // Bepaal status op basis van (nieuwe) type
-                      update.status = (update.type || data.type) === 'gezamenlijk' ? 'definitief' : 'concept';
-                  }
+        allBeoordelingenSnapshots.forEach(beoordelingenSnapshot => {
+            beoordelingenSnapshot.forEach(beoordelingDoc => {
+                const data = beoordelingDoc.data() as Beoordeling;
+                const update: Partial<Beoordeling> = {};
 
-                  if (Object.keys(update).length > 0) {
-                      batch.update(beoordelingDoc.ref, update);
-                      beoordelingenUpdated++;
-                      hasUpdatesInBatch = true;
-                  }
-              });
+                if (!data.type) {
+                    update.type = 'individueel'; // Default naar 'individueel'
+                }
+                if (!data.status) {
+                    // Bepaal status op basis van (nieuwe) type
+                    update.status = (update.type || data.type) === 'gezamenlijk' ? 'definitief' : 'concept';
+                }
 
-              if (hasUpdatesInBatch) {
-                  return batch.commit();
-              }
-              return Promise.resolve();
-          });
+                if (Object.keys(update).length > 0) {
+                    batch.update(beoordelingDoc.ref, update);
+                    beoordelingenUpdated++;
+                }
+            });
+        });
 
-          await Promise.all(batchPromises);
+        if (beoordelingenUpdated > 0) {
+            await batch.commit();
+        }
 
-          toast({
-              title: 'Datamigratie Succesvol',
-              description: `Script voltooid. ${studentenCount} studenten gecontroleerd, ${beoordelingenUpdated} beoordelingen bijgewerkt.`,
-          });
-      } catch (error: any) {
-          console.error('Fout tijdens datamigratie:', error);
-          toast({
-              variant: 'destructive',
-              title: 'Migratie Mislukt',
-              description: `Er is een fout opgetreden: ${error.message}`,
-          });
-      } finally {
-          setIsMigrating(false);
-      }
+        toast({
+            title: 'Datamigratie Succesvol',
+            description: `Script voltooid. ${studentenCount} studenten gecontroleerd, ${beoordelingenUpdated} beoordelingen bijgewerkt.`,
+        });
+    } catch (error: any) {
+        console.error('Fout tijdens datamigratie:', error);
+        toast({
+            variant: 'destructive',
+            title: 'Migratie Mislukt',
+            description: `Er is een fout opgetreden: ${error.message}`,
+        });
+    } finally {
+        setIsMigrating(false);
+    }
   };
 
 
@@ -264,3 +261,5 @@ export default function StatusPage() {
     </div>
   );
 }
+
+    
