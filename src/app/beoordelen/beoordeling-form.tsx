@@ -342,7 +342,8 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     )
   }
   
-  const [b1, b2] = individueleBeoordelingen;
+  const [b1, b2, ...otherBeoordelingen] = individueleBeoordelingen;
+
 
   const pageTitle = mode === 'eigen' ? "Eigen Beoordeling" : "Gezamenlijke Beoordeling";
   const pageDescription = mode === 'eigen' 
@@ -461,7 +462,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                 <AlertTriangle className="h-4 w-4" />
                 <AlertTitle>Gezamenlijke Beoordeling Niet Mogelijk</AlertTitle>
                 <AlertDescription>
-                    Er moeten eerst twee individuele beoordelingen zijn ingevoerd voor dit examentype voordat u een gezamenlijke beoordeling kunt starten. Er zijn momenteel {individueleBeoordelingen.length} individuele beoordeling(en).
+                    Er moeten eerst minimaal twee individuele beoordelingen zijn ingevoerd voor dit examentype voordat u een gezamenlijke beoordeling kunt starten. Er zijn momenteel {individueleBeoordelingen.length} individuele beoordeling(en).
                 </AlertDescription>
             </Alert>
         )}
@@ -730,3 +731,5 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
+
+  
