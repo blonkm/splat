@@ -1,11 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useFirebaseApp, useUser, useFirestore } from '@/firebase';
-import { CheckCircle2, AlertCircle, Loader, ServerCog } from 'lucide-react';
-import { collection, doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
+import { CheckCircle2, AlertCircle, Loader, ServerCog, DatabaseZap } from 'lucide-react';
+import { collection, doc, setDoc, deleteDoc, getDoc, getDocs, writeBatch } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import type { Beoordeling, Student } from '@/lib/types';
 
 type CheckStatus = 'pending' | 'success' | 'error';
 type CheckResult = {
@@ -35,10 +38,77 @@ export default function StatusPage() {
     firestoreWrite: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
     serviceAccount: { status: 'pending', message: 'Controle wordt uitgevoerd...' },
   });
+  const [isMigrating, setIsMigrating] = useState(false);
 
   const app = useFirebaseApp();
   const { isUserLoading, user } = useUser();
   const firestore = useFirestore();
+  const { toast } = useToast();
+
+
+  const handleDataMigration = async () => {
+      if (!firestore) {
+          toast({ variant: 'destructive', title: 'Fout', description: 'Firestore is niet beschikbaar.'});
+          return;
+      }
+      setIsMigrating(true);
+      let studentenCount = 0;
+      let beoordelingenUpdated = 0;
+
+      try {
+          const studentenSnapshot = await getDocs(collection(firestore, 'studenten'));
+          studentenCount = studentenSnapshot.size;
+
+          const batchPromises = studentenSnapshot.docs.map(async (studentDoc) => {
+              const batch = writeBatch(firestore);
+              let hasUpdatesInBatch = false;
+
+              const beoordelingenRef = collection(firestore, `studenten/${studentDoc.id}/beoordelingen`);
+              const beoordelingenSnapshot = await getDocs(beoordelingenRef);
+              
+              beoordelingenSnapshot.forEach((beoordelingDoc) => {
+                  const data = beoordelingDoc.data() as Beoordeling;
+                  const update: Partial<Beoordeling> = {};
+                  
+                  if (!data.type) {
+                      update.type = 'individueel'; // Default naar 'individueel'
+                  }
+                  if (!data.status) {
+                      // Bepaal status op basis van (nieuwe) type
+                      update.status = (update.type || data.type) === 'gezamenlijk' ? 'definitief' : 'concept';
+                  }
+
+                  if (Object.keys(update).length > 0) {
+                      batch.update(beoordelingDoc.ref, update);
+                      beoordelingenUpdated++;
+                      hasUpdatesInBatch = true;
+                  }
+              });
+
+              if (hasUpdatesInBatch) {
+                  return batch.commit();
+              }
+              return Promise.resolve();
+          });
+
+          await Promise.all(batchPromises);
+
+          toast({
+              title: 'Datamigratie Succesvol',
+              description: `Script voltooid. ${studentenCount} studenten gecontroleerd, ${beoordelingenUpdated} beoordelingen bijgewerkt.`,
+          });
+      } catch (error: any) {
+          console.error('Fout tijdens datamigratie:', error);
+          toast({
+              variant: 'destructive',
+              title: 'Migratie Mislukt',
+              description: `Er is een fout opgetreden: ${error.message}`,
+          });
+      } finally {
+          setIsMigrating(false);
+      }
+  };
+
 
   useEffect(() => {
     // Check 1: Frontend Rendering
@@ -152,6 +222,31 @@ export default function StatusPage() {
         </CardContent>
       </Card>
       
+        <Card className="border-blue-500/50 bg-blue-500/5">
+            <CardHeader>
+                <CardTitle className="font-headline flex items-center gap-2 text-blue-700">
+                    <DatabaseZap className="h-6 w-6" />
+                    Database Migratie
+                </CardTitle>
+                <CardDescription>
+                    Repareer oude beoordelingsdocumenten in de database.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-sm text-blue-800/80 mb-4">
+                    Deze actie doorloopt alle beoordelingen en voegt de velden `type` (standaard 'individueel') en `status` (standaard 'concept') toe als deze ontbreken. Dit lost inconsistenties op met oudere data. Deze actie kan veilig meerdere keren worden uitgevoerd.
+                </p>
+                <Button onClick={handleDataMigration} disabled={isMigrating || !user}>
+                    {isMigrating ? <Loader className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4" />}
+                    {isMigrating ? 'Bezig met migreren...' : 'Start Datamigratie'}
+                </Button>
+            </CardContent>
+             <CardFooter>
+                <p className="text-xs text-muted-foreground">Voer deze actie uit als u problemen ondervindt met het weergeven van oudere beoordelingen.</p>
+            </CardFooter>
+        </Card>
+
+
       <Card className="border-yellow-500/50 bg-yellow-500/5">
         <CardHeader>
             <CardTitle className="flex items-center gap-2 text-yellow-700">
