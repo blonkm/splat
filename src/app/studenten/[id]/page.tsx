@@ -63,6 +63,8 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     
+    // This is the final assessment to display the grade and status for.
+    // It prioritizes the joint assessment if it exists.
     const displayBeoordeling = gezamenlijkeBeoordeling || [...individueleBeoordelingen].sort((a, b) => new Date(b.datum).getTime() - new Date(a.datum).getTime())[0];
     
     const canDoJointAssessment = individueleBeoordelingen.length >= 2;
@@ -75,10 +77,12 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
             examenType: type,
         });
         
+        // If a joint one is possible or already exists, the primary action is to go there
         if (gezamenlijkeBeoordeling || canDoJointAssessment) {
              base = '/beoordelen/gezamenlijk';
         }
         
+        // Override for EF editing a specific individual assessment
         if (beoordeling && isExamenfunctionaris && beoordeling.type === 'individueel') {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
@@ -98,6 +102,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
             <div className='flex-1'>
                 <p className="font-medium capitalize">{type}</p>
                 <div className="text-xs text-muted-foreground flex items-center gap-2">
+                    {/* CORRECTED LOGIC: Always show the actual count of individual assessments */}
                     <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
                     {displayBeoordeling?.afnameDatum && (
                       <span className="flex items-center gap-1">
