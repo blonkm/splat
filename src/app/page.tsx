@@ -69,54 +69,59 @@ function LoggedInDashboard() {
   const { activeBeoordelaar } = useActiveUser();
   const firestore = useFirestore();
 
-  const studentenQuery = useMemoFirebase(() => (firestore && user) ? collection(firestore, 'studenten') : null, [firestore, user]);
-  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(studentenQuery);
-
-  const kerntakenQuery = useMemoFirebase(() => (firestore && user) ? collection(firestore, 'kerntaken') : null, [firestore, user]);
-  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(kerntakenQuery);
+  const { data: studenten, isLoading: isStudentenLoading } = useCollection<Student>(useMemoFirebase(() => (firestore && user) ? collection(firestore, 'studenten') : null, [firestore, user]));
+  const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => (firestore && user) ? collection(firestore, 'kerntaken') : null, [firestore, user]));
   
   const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithKerntaakId[]>([]);
-  const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
-
-  useEffect(() => {
-    if (!firestore || !kerntaken || kerntaken.length === 0) return;
-    setIsLoadingWerkprocessen(true);
-    const fetchAll = async () => {
-        const werkprocessenPromises = kerntaken.map(async (kt) => {
-            const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
-            return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithKerntaakId));
-        });
-        const werkprocessenArrays = await Promise.all(werkprocessenPromises);
-        const allWps: WerkprocesWithKerntaakId[] = werkprocessenArrays.flat();
-        setAllWerkprocessen(allWps);
-        setIsLoadingWerkprocessen(false);
-    }
-    fetchAll();
-  }, [firestore, kerntaken]);
+  const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(true);
 
   const [allBeoordelingen, setAllBeoordelingen] = useState<Beoordeling[]>([]);
-  const [isLoadingBeoordelingen, setIsLoadingBeoordelingen] = useState(false);
-
+  const [isLoadingBeoordelingen, setIsLoadingBeoordelingen] = useState(true);
+  
+  // Robustly fetch subcollections after main collections are loaded
   useEffect(() => {
-    if (!firestore) return;
-    
-    // If studenten is null or empty, reset beoordelingen and stop.
-    if (!studenten || studenten.length === 0) {
-        setAllBeoordelingen([]);
-        setIsLoadingBeoordelingen(false);
-        return;
-    }
+    if (!firestore || isKerntakenLoading || isStudentenLoading) return;
 
-    setIsLoadingBeoordelingen(true);
-    const fetchBeoordelingen = async () => {
-        const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
-        const snapshots = await Promise.all(beoordelingenPromises);
-        const all = snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
-        setAllBeoordelingen(all);
-        setIsLoadingBeoordelingen(false);
-    }
-    fetchBeoordelingen();
-  }, [firestore, studenten]);
+    const fetchAllData = async () => {
+      // Step 1: Fetch Werkprocessen if kerntaken are available
+      if (kerntaken) {
+        setIsLoadingWerkprocessen(true);
+        try {
+            const werkprocessenPromises = kerntaken.map(async (kt) => {
+                const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+                return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithKerntaakId));
+            });
+            const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+            setAllWerkprocessen(werkprocessenArrays.flat());
+        } catch (error) {
+            console.error("Failed to fetch werkprocessen:", error);
+        } finally {
+            setIsLoadingWerkprocessen(false);
+        }
+      }
+
+      // Step 2: Fetch Beoordelingen if studenten are available
+      if (studenten) {
+        setIsLoadingBeoordelingen(true);
+         try {
+            if (studenten.length === 0) {
+                setAllBeoordelingen([]);
+            } else {
+                const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
+                const snapshots = await Promise.all(beoordelingenPromises);
+                const all = snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
+                setAllBeoordelingen(all);
+            }
+        } catch (error) {
+            console.error("Failed to fetch beoordelingen:", error);
+        } finally {
+            setIsLoadingBeoordelingen(false);
+        }
+      }
+    };
+
+    fetchAllData();
+  }, [firestore, studenten, kerntaken, isStudentenLoading, isKerntakenLoading]);
   
   const { conceptCount, definitiefCount, ingevoerdCount } = useMemo(() => {
     return {

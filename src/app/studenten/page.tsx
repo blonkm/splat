@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useRef, useEffect } from 'react';
@@ -88,51 +87,51 @@ export default function StudentenPage() {
   const { user, isUserLoading } = useUser();
   const { activeBeoordelaar } = useActiveUser();
   
-  const studentenQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'studenten');
-  }, [firestore]);
-  
-  const { data: studenten, isLoading: isStudentenLoading, refetch: refetchStudenten } = useCollection<Student>(studentenQuery);
-
+  const { data: studenten, isLoading: isStudentenLoading, refetch: refetchStudenten } = useCollection<Student>(useMemoFirebase(() => firestore ? collection(firestore, 'studenten') : null, [firestore]));
   const { data: kerntaken, isLoading: isKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
 
   const [allWerkprocessen, setAllWerkprocessen] = useState<Werkproces[]>([]);
   const [allBeoordelingen, setAllBeoordelingen] = useState<Beoordeling[]>([]);
-  const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(false);
+  const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(true);
 
   useEffect(() => {
-    if (!firestore || isKerntakenLoading || isStudentenLoading || !kerntaken || !studenten) {
-        setIsLoadingSubcollections(isKerntakenLoading || isStudentenLoading);
-        return;
-    }
+    if (!firestore || isKerntakenLoading || isStudentenLoading) return;
 
-    setIsLoadingSubcollections(true);
-    const fetchAll = async () => {
-      try {
-        // Fetch all werkprocessen
-        const werkprocessenPromises = kerntaken.map(kt => getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`)));
-        const werkprocessenSnapshots = await Promise.all(werkprocessenPromises);
-        const fetchedWPs = werkprocessenSnapshots.flatMap(snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Werkproces)));
-        setAllWerkprocessen(fetchedWPs);
-        
-        // Fetch all beoordelingen for all students
-        if (studenten.length > 0) {
-            const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
-            const beoordelingenSnapshots = await Promise.all(beoordelingenPromises);
-            const fetchedBeoordelingen = beoordelingenSnapshots.flatMap(snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
-            setAllBeoordelingen(fetchedBeoordelingen);
-        } else {
-            setAllBeoordelingen([]);
+     const fetchAllSubcollections = async () => {
+        setIsLoadingSubcollections(true);
+        try {
+            // Fetch Werkprocessen if kerntaken are loaded
+            if (kerntaken) {
+                const werkprocessenPromises = kerntaken.map(kt => getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`)));
+                const werkprocessenSnapshots = await Promise.all(werkprocessenPromises);
+                const fetchedWPs = werkprocessenSnapshots.flatMap(snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Werkproces)));
+                setAllWerkprocessen(fetchedWPs);
+            } else {
+                setAllWerkprocessen([]);
+            }
+
+            // Fetch Beoordelingen if studenten are loaded
+            if (studenten) {
+                if (studenten.length > 0) {
+                    const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
+                    const beoordelingenSnapshots = await Promise.all(beoordelingenPromises);
+                    const fetchedBeoordelingen = beoordelingenSnapshots.flatMap(snap => snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
+                    setAllBeoordelingen(fetchedBeoordelingen);
+                } else {
+                    setAllBeoordelingen([]);
+                }
+            } else {
+                setAllBeoordelingen([]);
+            }
+        } catch (error) {
+            console.error("Error fetching subcollections on studenten page:", error);
+            toast({ variant: 'destructive', title: 'Fout bij laden', description: 'Kon niet alle benodigde data ophalen.'});
+        } finally {
+            setIsLoadingSubcollections(false);
         }
-      } catch (error) {
-          console.error("Error fetching subcollections on studenten page:", error);
-          toast({ variant: 'destructive', title: 'Fout bij laden', description: 'Kon niet alle benodigde data ophalen.'})
-      } finally {
-        setIsLoadingSubcollections(false);
-      }
-    }
-    fetchAll();
+    };
+    
+    fetchAllSubcollections();
 
   }, [firestore, kerntaken, studenten, isKerntakenLoading, isStudentenLoading, toast]);
 

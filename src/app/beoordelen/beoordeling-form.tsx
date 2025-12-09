@@ -87,20 +87,31 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
   // Fetch all werkprocessen from all kerntaken
   useEffect(() => {
-    if (!firestore || !kerntaken || kerntaken.length === 0) return;
+    if (!firestore || isKerntakenLoading || !kerntaken) return;
+    if (kerntaken.length === 0 && !isKerntakenLoading) {
+      setAllWerkprocessen([]);
+      return;
+    }
+
     setIsLoadingWerkprocessen(true);
     const fetchAll = async () => {
-        const werkprocessenPromises = kerntaken.map(async (kt) => {
-            const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
-            return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id } as WerkprocesWithKerntaakId));
-        });
-        const werkprocessenArrays = await Promise.all(werkprocessenPromises);
-        const allWps: WerkprocesWithKerntaakId[] = werkprocessenArrays.flat();
-        setAllWerkprocessen(allWps);
-        setIsLoadingWerkprocessen(false);
+        try {
+            const werkprocessenPromises = kerntaken.map(async (kt) => {
+                const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+                return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id } as WerkprocesWithKerntaakId));
+            });
+            const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+            const allWps: WerkprocesWithKerntaakId[] = werkprocessenArrays.flat();
+            setAllWerkprocessen(allWps);
+        } catch (error) {
+            console.error("Error fetching werkprocessen:", error);
+            toast({ variant: 'destructive', title: 'Fout', description: 'Kon werkprocessen niet laden.' });
+        } finally {
+            setIsLoadingWerkprocessen(false);
+        }
     }
     fetchAll();
-  }, [firestore, kerntaken]);
+  }, [firestore, kerntaken, isKerntakenLoading, toast]);
 
   const selectedWerkproces: WerkprocesWithKerntaakId | undefined = useMemo(
     () => allWerkprocessen.find((wp) => wp.id === selectedWerkprocesId),

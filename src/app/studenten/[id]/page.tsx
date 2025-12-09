@@ -23,7 +23,7 @@ import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { doc, collection, getDocs, onSnapshot } from 'firebase/firestore';
+import { doc, collection, getDocs, onSnapshot, query, where } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveUser } from '@/context/active-user-context';
 import { mockBeoordelaars } from '@/lib/data';
@@ -253,21 +253,26 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     setIsLoadingSubcollections(true);
     const fetchSubcollections = async () => {
       try {
-        const werkprocessenPromises = kerntaken.map(async (kt) => {
-            const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
-            return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithDetails));
-        });
-        const werkprocessenArrays = await Promise.all(werkprocessenPromises);
-        const fetchedWPs = werkprocessenArrays.flat();
-        setAllWerkprocessen(fetchedWPs);
-
-        if (fetchedWPs.length > 0) {
-            const criteriaPromises = fetchedWPs.map(async (wp) => {
-                const criteriaSnapshot = await getDocs(collection(firestore, `kerntaken/${wp.kerntaakId}/werkprocessen/${wp.id}/criteria`));
-                return criteriaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), werkprocesId: wp.id } as CriteriumWithWerkproces));
+        if (kerntaken.length > 0) {
+            const werkprocessenPromises = kerntaken.map(async (kt) => {
+                const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
+                return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithDetails));
             });
-            const criteriaArrays = await Promise.all(criteriaPromises);
-            setAllCriteria(criteriaArrays.flat());
+            const werkprocessenArrays = await Promise.all(werkprocessenPromises);
+            const fetchedWPs = werkprocessenArrays.flat();
+            setAllWerkprocessen(fetchedWPs);
+
+            if (fetchedWPs.length > 0) {
+                const criteriaPromises = fetchedWPs.map(async (wp) => {
+                    const criteriaSnapshot = await getDocs(collection(firestore, `kerntaken/${wp.kerntaakId}/werkprocessen/${wp.id}/criteria`));
+                    return criteriaSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), werkprocesId: wp.id } as CriteriumWithWerkproces));
+                });
+                const criteriaArrays = await Promise.all(criteriaPromises);
+                setAllCriteria(criteriaArrays.flat());
+            }
+        } else {
+            setAllWerkprocessen([]);
+            setAllCriteria([]);
         }
       } catch (error) {
         console.error("Error fetching subcollections:", error);
@@ -467,11 +472,11 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {!studentBeoordelingen || !kerntaken ? (
+          {areKerntakenLoading || !kerntaken ? (
             <div className="flex items-center justify-center h-48 text-center text-muted-foreground">
-                <p>Beoordelingen worden geladen...</p>
+                <p>Kerntaken worden geladen...</p>
             </div>
-          ) : allWerkprocessen.length === 0 && !isLoading ? (
+          ) : allWerkprocessen.length === 0 && !isLoadingSubcollections ? (
             <div className="flex items-center justify-center h-48 text-center text-muted-foreground border-2 border-dashed rounded-lg">
                 <p>Er zijn nog geen werkprocessen geconfigureerd. Voeg deze eerst toe.</p>
             </div>
