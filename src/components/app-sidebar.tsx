@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Info,
   ServerCog,
+  Beaker,
 } from "lucide-react";
 
 import {
@@ -43,6 +44,7 @@ const menuItems = [
 const secondaryMenuItems = [
     { href: "/info", label: "Info", icon: Info, requiredRole: 'examenfunctionaris' },
     { href: "/status", label: "Status", icon: ServerCog },
+    { href: "/test/beoordelingen", label: "Test Pagina", icon: Beaker },
     { href: "/instellingen", label: "Instellingen", icon: Settings },
 ]
 
@@ -61,7 +63,7 @@ export function AppSidebar() {
 
   const isActive = (href: string) => {
     // Special case for some paths to match their sub-paths
-    if (["/beoordelen", "/feedback", "/studenten", "/status", "/instellingen"].includes(href)) {
+    if (["/beoordelen", "/feedback", "/studenten", "/status", "/instellingen", "/test"].includes(href)) {
       return pathname.startsWith(href);
     }
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
