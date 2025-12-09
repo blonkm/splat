@@ -23,7 +23,7 @@ import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
-import { doc, collection, getDocs } from 'firebase/firestore';
+import { doc, collection, getDocs, onSnapshot } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveUser } from '@/context/active-user-context';
 import { mockBeoordelaars } from '@/lib/data';
@@ -215,12 +215,28 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
 
   const { data: student, isLoading: isStudentLoading } = useDoc<Student>(studentDocRef);
   
-  const beoordelingenQuery = useMemoFirebase(() => {
-    if (!firestore || !user || !studentId) return null;
-    return collection(firestore, `studenten/${studentId}/beoordelingen`);
-  }, [firestore, user, studentId]);
+  const [studentBeoordelingen, setStudentBeoordelingen] = useState<Beoordeling[] | null>(null);
+  const [areBeoordelingenLoading, setAreBeoordelingenLoading] = useState(true);
 
-  const { data: studentBeoordelingen, isLoading: areBeoordelingenLoading } = useCollection<Beoordeling>(beoordelingenQuery);
+  useEffect(() => {
+      if (!firestore || !studentId) {
+          setAreBeoordelingenLoading(false);
+          return;
+      }
+      setAreBeoordelingenLoading(true);
+      const beoordelingenRef = collection(firestore, `studenten/${studentId}/beoordelingen`);
+      const unsubscribe = onSnapshot(beoordelingenRef, (snapshot) => {
+          const beoordelingen = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling));
+          setStudentBeoordelingen(beoordelingen);
+          setAreBeoordelingenLoading(false);
+      }, (error) => {
+          console.error("Error fetching student assessments:", error);
+          setAreBeoordelingenLoading(false);
+      });
+
+      return () => unsubscribe();
+  }, [firestore, studentId]);
+
 
   const { data: kerntaken, isLoading: areKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
 

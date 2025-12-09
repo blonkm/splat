@@ -129,10 +129,17 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         const allBeoordelingen = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling));
         setIndividueleBeoordelingen(allBeoordelingen.filter(b => b.type === 'individueel'));
         setGezamenlijkeBeoordeling(allBeoordelingen.find(b => b.type === 'gezamenlijk'));
+    }, (error) => {
+        console.error("Error fetching assessments: ", error);
+        toast({
+            variant: "destructive",
+            title: "Fout bij laden",
+            description: "Kon de bestaande beoordelingen niet ophalen.",
+        });
     });
 
     return () => unsubscribe();
-  }, [firestore, selectedStudentId, selectedWerkprocesId, selectedExamenType]);
+  }, [firestore, selectedStudentId, selectedWerkprocesId, selectedExamenType, toast]);
 
 
   const canDoJointAssessment = individueleBeoordelingen.length >= 2;
