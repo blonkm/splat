@@ -292,7 +292,8 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     
     const beoordelingRef = doc(firestore, 'studenten', selectedStudentId!, 'beoordelingen', beoordelingId);
 
-    const newBeoordeling: Omit<Beoordeling, 'id'> = {
+    const newBeoordeling: Beoordeling = {
+        id: beoordelingId,
         studentId: selectedStudentId!,
         werkprocesId: selectedWerkprocesId!,
         examenType: selectedExamenType!,
@@ -308,7 +309,9 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
         opmerking,
     };
     
-    setDocumentNonBlocking(beoordelingRef, newBeoordeling, { merge: true });
+    const { id, ...dataToSave } = newBeoordeling;
+
+    setDocumentNonBlocking(beoordelingRef, dataToSave, { merge: true });
     
     toast({
         title: "Beoordeling Opgeslagen",
