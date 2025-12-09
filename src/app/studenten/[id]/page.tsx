@@ -51,11 +51,6 @@ const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
   }
 }
 
-function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[] | null, werkprocesId: string, examenType: ExamenType) {
-    if (!studentBeoordelingen) return [];
-    return studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === examenType);
-}
-
 function AssessmentRow({ studentId, werkprocesId, assessments, type }: { studentId: string, werkprocesId: string, assessments: Beoordeling[], type: ExamenType }) {
     const { activeBeoordelaar } = useActiveUser();
     const isExamenfunctionaris = activeBeoordelaar?.rol === 'examenfunctionaris';
@@ -213,7 +208,6 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const studentId = params.id;
   
   const studentDocRef = useMemoFirebase(() => {
-    // Wait until auth is resolved and we have a user
     if (!firestore || !studentId || isUserLoading || !user) return null;
     return doc(firestore, `studenten/${studentId}`);
   }, [firestore, studentId, isUserLoading, user]);
@@ -224,11 +218,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const [areBeoordelingenLoading, setAreBeoordelingenLoading] = useState(true);
 
   useEffect(() => {
-      // Wait for auth and firestore to be ready
-      if (!firestore || !studentId || isUserLoading || !user) {
-          if (!isUserLoading) { // if auth check is done and still no user
-            setAreBeoordelingenLoading(false);
-          }
+      if (!firestore || !studentId) {
+          setAreBeoordelingenLoading(false);
           return;
       }
       setAreBeoordelingenLoading(true);
@@ -243,7 +234,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       });
 
       return () => unsubscribe();
-  }, [firestore, studentId, isUserLoading, user, recalculationTrigger]);
+  }, [firestore, studentId, recalculationTrigger]);
 
 
   const { data: kerntaken, isLoading: areKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
@@ -502,9 +493,9 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((werkproces) => {
-                      const proefexamen = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id, 'proefexamen');
-                      const examen = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id, 'examen');
-                      const herkansing = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id, 'herkansing');
+                      const proefexamen = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id && b.examenType === 'proefexamen');
+                      const examen = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id && b.examenType === 'examen');
+                      const herkansing = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id && b.examenType === 'herkansing');
 
                       return (
                         <li
