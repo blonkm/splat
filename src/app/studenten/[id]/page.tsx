@@ -60,9 +60,12 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const { activeBeoordelaar } = useActiveUser();
     const isExamenfunctionaris = activeBeoordelaar?.rol === 'examenfunctionaris';
 
-    const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
-    const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
+    const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
+    
+    // The main assessment to display details from (final grade, date, etc.)
+    // Prioritize the joint assessment, otherwise show the latest individual one.
+    const displayBeoordeling = gezamenlijkeBeoordeling || [...individueleBeoordelingen].sort((a, b) => new Date(b.datum).getTime() - new Date(a.datum).getTime())[0];
     
     const canDoJointAssessment = individueleBeoordelingen.length >= 2;
     
@@ -79,7 +82,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
              base = '/beoordelen/gezamenlijk';
         }
         
-        // EF can always edit a specific individual assessment
+        // EF can always edit a specific individual assessment, this overrides the 'gezamenlijk' link
         if (beoordeling && isExamenfunctionaris && beoordeling.type === 'individueel') {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
@@ -89,9 +92,9 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     }
     
     const getButtonText = () => {
-        if (gezamenlijkeBeoordeling) return 'Details';
-        if (canDoJointAssessment) return 'Start Gezamenlijk';
-        return 'Start Beoordeling';
+        if (gezamenlijkeBeoordeling) return 'Details Bekijken';
+        if (canDoJointAssessment) return 'Gezamenlijk Afronden';
+        return 'Beoordelen';
     }
 
 
