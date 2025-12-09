@@ -29,9 +29,7 @@ import { doc, collection, getDocs } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type StudentProfilePageProps = {
-  params: {
-    id: string;
-  };
+  params: { id: string };
 };
 
 const getGradeColor = (grade: number) => {
@@ -355,6 +353,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const getWerkprocesDisplayName = (wp: WerkprocesWithDetails) => {
     return `${wp.id} ${wp.naam} (${wp.kerntaakNaam})`;
   }
+
+  if (!student) return <StudentProfileSkeleton />;
 
 
   return (
