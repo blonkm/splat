@@ -1,7 +1,7 @@
 
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar } from 'lucide-react';
@@ -29,9 +29,9 @@ import { doc, collection, getDocs } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 
 type StudentProfilePageProps = {
-  params: Promise<{
+  params: {
     id: string;
-  }>;
+  };
 };
 
 const getGradeColor = (grade: number) => {
@@ -174,8 +174,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const { user } = useUser();
   const firestore = useFirestore();
   
-  const resolvedParams = use(params);
-  const studentId = resolvedParams.id;
+  const studentId = params.id;
   
   const studentDocRef = useMemoFirebase(() => {
     if (!firestore || !studentId) return null;
