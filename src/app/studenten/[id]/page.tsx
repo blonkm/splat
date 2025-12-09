@@ -55,7 +55,8 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const { activeBeoordelaar } = useActiveUser();
     const isExamenfunctionaris = activeBeoordelaar?.rol === 'examenfunctionaris';
 
-    const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
+    // A beoordeling is individual if its type is 'individueel' OR if the type is missing (legacy data)
+    const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel' || !b.type);
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     
     // This is the final assessment to display the grade and status for.
@@ -78,7 +79,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
         }
         
         // Override for EF editing a specific individual assessment
-        if (beoordeling && isExamenfunctionaris && beoordeling.type === 'individueel') {
+        if (beoordeling && isExamenfunctionaris && (beoordeling.type === 'individueel' || !beoordeling.type)) {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
         }
@@ -96,13 +97,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
             <div className='flex-1'>
                 <p className="font-medium capitalize">{type}</p>
-                 {/* DEBUG BLOCK START */}
-                <div className="my-2 p-2 bg-gray-200 dark:bg-gray-700 rounded text-xs">
-                    <pre>DEBUG: Aantal ontvangen: {assessments.length}</pre>
-                </div>
-                {/* DEBUG BLOCK END */}
                 <div className="text-xs text-muted-foreground flex items-center gap-2">
-                    {/* CORRECTED LOGIC: Always show the actual count of individual assessments */}
                     <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
                     {displayBeoordeling?.afnameDatum && (
                       <span className="flex items-center gap-1">
@@ -132,8 +127,8 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                                 </PopoverContent>
                             </Popover>
                         )}
-                        <Badge variant={getStatusVariant(displayBeoordeling.status)} className="w-20 justify-center">
-                            {displayBeoordeling.status}
+                        <Badge variant={getStatusVariant(displayBeoordeling.status || 'concept')} className="w-20 justify-center">
+                            {displayBeoordeling.status || 'concept'}
                         </Badge>
                         <Badge variant={getGradeColor(displayBeoordeling.eindcijfer)} className="w-16 justify-center py-1 text-sm">
                             {displayBeoordeling.eindcijfer.toFixed(1)}
