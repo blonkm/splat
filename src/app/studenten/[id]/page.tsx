@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil, RefreshCw } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -208,6 +208,7 @@ type CriteriumWithWerkproces = Criterium & { werkprocesId: string };
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const [recalculationTrigger, setRecalculationTrigger] = useState(0); // Temporary state for debugging
   
   const studentId = params.id;
   
@@ -242,7 +243,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
       });
 
       return () => unsubscribe();
-  }, [firestore, studentId, isUserLoading, user]);
+  }, [firestore, studentId, isUserLoading, user, recalculationTrigger]);
 
 
   const { data: kerntaken, isLoading: areKerntakenLoading } = useCollection<Omit<Kerntaak, 'werkprocessen'>>(useMemoFirebase(() => firestore ? collection(firestore, 'kerntaken') : null, [firestore]));
@@ -446,6 +447,10 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
           </div>
         </div>
         <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setRecalculationTrigger(c => c + 1)}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Herbereken
+            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
