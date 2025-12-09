@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -28,6 +27,7 @@ import { format } from 'date-fns';
 import { doc, collection, getDocs } from 'firebase/firestore';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveUser } from '@/context/active-user-context';
+import { mockBeoordelaars } from '@/lib/data';
 
 type StudentProfilePageProps = {
   params: { id: string };
@@ -146,18 +146,21 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent>
-                        <DropdownMenuItem asChild>
+                         <DropdownMenuItem asChild>
                             <Link href={getButtonLink(gezamenlijkeBeoordeling || individueleBeoordelingen[0])}>
                                 { getButtonText(gezamenlijkeBeoordeling || individueleBeoordelingen[0]) }
                             </Link>
                         </DropdownMenuItem>
-                        {isExamenfunctionaris && individueleBeoordelingen.map(b => (
-                            <DropdownMenuItem key={b.id} asChild>
-                                <Link href={getButtonLink(b)}>
-                                    Bewerk indiv. ({b.beoordelaarIds[0]})
-                                </Link>
-                            </DropdownMenuItem>
-                        ))}
+                        {isExamenfunctionaris && individueleBeoordelingen.map(b => {
+                            const beoordelaar = mockBeoordelaars.find(be => be.id === b.beoordelaarIds[0]);
+                            return (
+                                <DropdownMenuItem key={b.id} asChild>
+                                    <Link href={getButtonLink(b)}>
+                                        Bewerk indiv. ({beoordelaar?.afkorting || 'onbekend'})
+                                    </Link>
+                                </DropdownMenuItem>
+                            )
+                        })}
                     </DropdownMenuContent>
                 </DropdownMenu>
             </div>
@@ -494,5 +497,3 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
     </div>
   );
 }
-
-    
