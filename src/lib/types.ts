@@ -4,6 +4,7 @@
 
 
 
+
 export interface Criterium {
   id: string;
   omschrijving: string;
@@ -60,8 +61,8 @@ export interface Beoordeling {
   eindcijfer: number;
   datum: string; // Submission date
   afnameDatum?: string; // Assessment date
-  type: 'individueel' | 'gezamenlijk';
-  status: 'concept' | 'definitief' | 'ingevoerd';
+  type?: 'individueel' | 'gezamenlijk';
+  status?: 'concept' | 'definitief' | 'ingevoerd';
   examenType: ExamenType;
   opmerking?: string;
 }
