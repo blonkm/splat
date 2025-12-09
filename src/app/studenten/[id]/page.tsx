@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil } from 'lucide-react';
@@ -20,7 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
-import { useMemo } from 'react';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -52,13 +51,9 @@ const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
   }
 }
 
-function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[] | null, werkprocesId: string) {
-    if (!studentBeoordelingen) return { proefexamen: [], examen: [], herkansing: [] };
-    
-    const proefexamen = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'proefexamen');
-    const examen = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'examen');
-    const herkansing = studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === 'herkansing');
-    return { proefexamen, examen, herkansing };
+function getBeoordelingenForWerkproces(studentBeoordelingen: Beoordeling[] | null, werkprocesId: string, examenType: ExamenType) {
+    if (!studentBeoordelingen) return [];
+    return studentBeoordelingen.filter(b => b.werkprocesId === werkprocesId && b.examenType === examenType);
 }
 
 function AssessmentRow({ studentId, werkprocesId, assessments, type }: { studentId: string, werkprocesId: string, assessments: Beoordeling[], type: ExamenType }) {
@@ -68,9 +63,9 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel');
     const displayBeoordeling = gezamenlijkeBeoordeling || individueleBeoordelingen[0];
-
+    
     const canDoJointAssessment = individueleBeoordelingen.length >= 2;
-
+    
     const getButtonLink = (beoordeling?: Beoordeling) => {
         let base = '/beoordelen/eigen';
         const params = new URLSearchParams({
@@ -234,9 +229,8 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   const [isLoadingSubcollections, setIsLoadingSubcollections] = useState(true);
 
   useEffect(() => {
-    if (!firestore || areKerntakenLoading) return;
-    if (!kerntaken) {
-        setIsLoadingSubcollections(false);
+    if (!firestore || areKerntakenLoading || !kerntaken) {
+        setIsLoadingSubcollections(areKerntakenLoading);
         return;
     }
     
@@ -475,7 +469,9 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((werkproces) => {
-                      const { proefexamen, examen, herkansing } = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id);
+                      const proefexamen = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id, 'proefexamen');
+                      const examen = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id, 'examen');
+                      const herkansing = getBeoordelingenForWerkproces(studentBeoordelingen, werkproces.id, 'herkansing');
 
                       return (
                         <li
