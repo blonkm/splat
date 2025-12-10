@@ -42,6 +42,7 @@ import { collection, collectionGroup, getDocs, query, where } from 'firebase/fir
 import { useActiveUser } from '@/context/active-user-context';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const getGradeColor = (grade: number) => {
   if (grade < 5.5) return 'destructive';
@@ -176,6 +177,12 @@ function LoggedInDashboard() {
     });
   }, [kerntaken, allWerkprocessen, allBeoordelingen]);
 
+  const isLoading = isStudentenLoading || isKerntakenLoading || isLoadingWerkprocessen || isLoadingBeoordelingen;
+
+  if (isLoading) {
+    return <DashboardSkeleton />;
+  }
+
   return (
      <div className="grid flex-1 items-start gap-4 md:gap-8">
       <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-3">
@@ -188,7 +195,7 @@ function LoggedInDashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold font-headline">
-              {isStudentenLoading ? '...' : studenten?.length ?? 0}
+              {studenten?.length ?? 0}
             </div>
           </CardContent>
         </Card>
@@ -199,7 +206,7 @@ function LoggedInDashboard() {
           </CardHeader>
           <CardContent>
              <div className="text-2xl font-bold font-headline">
-              {isLoadingBeoordelingen ? '...' : `${definitiefCount + ingevoerdCount} / ${allBeoordelingen.length}`}
+              {`${definitiefCount + ingevoerdCount} / ${allBeoordelingen.length}`}
             </div>
             <div className="text-xs text-muted-foreground space-y-1 mt-1">
                 <div className="flex items-center gap-2"><Edit className="h-3 w-3"/><span>{conceptCount} in concept</span></div>
@@ -261,7 +268,7 @@ function LoggedInDashboard() {
                           {werkproces ? getWerkprocesDisplayName(werkproces) : 'Onbekend'}
                         </TableCell>
                         <TableCell>
-                           <Badge variant={getStatusVariant(beoordeling.status)}>
+                           <Badge variant={getStatusVariant(beoordeling.status || 'concept')}>
                               {beoordeling.status}
                             </Badge>
                         </TableCell>
@@ -345,21 +352,37 @@ function LoggedOutDashboard() {
   )
 }
 
+function DashboardSkeleton() {
+  return (
+    <div className="grid flex-1 items-start gap-4 md:gap-8">
+      <div className="grid gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-3">
+        <Card><CardHeader><Skeleton className="h-5 w-24" /></CardHeader><CardContent><Skeleton className="h-8 w-16" /></CardContent></Card>
+        <Card><CardHeader><Skeleton className="h-5 w-32" /></CardHeader><CardContent><Skeleton className="h-8 w-24" /></CardContent></Card>
+        <Card><CardHeader><Skeleton className="h-5 w-28" /></CardHeader><CardContent><Skeleton className="h-8 w-12" /></CardContent></Card>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 md:gap-8">
+        <Card><CardHeader><Skeleton className="h-6 w-48 mb-2" /><Skeleton className="h-4 w-64" /></CardHeader><CardContent><Skeleton className="h-40 w-full" /></CardContent></Card>
+        <Card><CardHeader><Skeleton className="h-6 w-56 mb-2" /><Skeleton className="h-4 w-72" /></CardHeader><CardContent><Skeleton className="h-40 w-full" /></CardContent></Card>
+      </div>
+    </div>
+  )
+}
+
 
 export default function Dashboard() {
   const { user } = useUser();
   const { activeBeoordelaar } = useActiveUser();
   
-  // Show dashboard if we have a firebase session AND an active user is selected
-  const showDashboard = user && activeBeoordelaar;
   const [isClient, setIsClient] = useState(false);
   useEffect(() => {
     setIsClient(true);
   }, []);
-
+  
   if (!isClient) {
     return <LoggedOutDashboard />;
   }
   
+  const showDashboard = user && activeBeoordelaar;
+
   return showDashboard ? <LoggedInDashboard /> : <LoggedOutDashboard />;
 }

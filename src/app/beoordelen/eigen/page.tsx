@@ -28,12 +28,14 @@ function BeoordelingFormSkeleton() {
         </div>
     )
 }
-
-export default function EigenBeoordelingPage({
-  searchParams,
-}: {
+// Example if you define an interface, it must match the structure
+interface PageProps {
+  // params is always present for dynamic routes, but may be an empty object for static pages
+  params: { [key: string]: string | string[] | undefined };
+  // searchParams is the standard query parameters object
   searchParams: { [key: string]: string | string[] | undefined };
-}) {
+}
+export default function EigenBeoordelenPage({ searchParams }: PageProps) {
   const studentId =
     typeof searchParams.studentId === 'string'
       ? searchParams.studentId
