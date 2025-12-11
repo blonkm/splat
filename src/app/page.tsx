@@ -314,12 +314,12 @@ function LoggedInDashboard() {
                 <Bar
                   dataKey="Voldoendes"
                   fill="hsl(var(--primary))"
-                  radius={[4, 4, 0, 0]}
+                  radius={4}
                 />
                 <Bar
                   dataKey="Onvoldoendes"
                   fill="hsl(var(--destructive) / 0.5)"
-                  radius={[4, 4, 0, 0]}
+                  radius={4}
                 />
               </BarChart>
             </ResponsiveContainer>
