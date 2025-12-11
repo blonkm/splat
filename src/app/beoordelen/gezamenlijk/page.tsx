@@ -29,11 +29,17 @@ function BeoordelingFormSkeleton() {
     )
 }
 
-export default function GezamenlijkeBeoordelingPage({
-  searchParams,
-}: {
-  searchParams: { [key: string]: string | string[] | undefined };
-}) {
+interface PageProps {
+  params: {}; 
+  searchParams: {
+    studentId?: string;
+    werkprocesId?: string;
+    examenType?: string;
+    beoordelingId?: string;
+  };
+}
+
+export default function GezamenlijkeBeoordelingPage({ searchParams }: PageProps) {
   const studentId =
     typeof searchParams.studentId === 'string'
       ? searchParams.studentId

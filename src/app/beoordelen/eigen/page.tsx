@@ -1,4 +1,3 @@
-
 import { Suspense } from 'react';
 import BeoordelingForm from '../beoordeling-form';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,8 +27,10 @@ function BeoordelingFormSkeleton() {
         </div>
     )
 }
+
+// **--- FIX IS HERE ---**
 interface PageProps {
-  params: { [key: string]: string | string[] | undefined };
+  params: {}; 
   searchParams: {
     studentId?: string;
     werkprocesId?: string;
@@ -37,6 +38,8 @@ interface PageProps {
     beoordelingId?: string;
   };
 }
+// **-------------------**
+
 export default function EigenBeoordelenPage({ searchParams }: PageProps) {
   const studentId =
     typeof searchParams.studentId === 'string'
