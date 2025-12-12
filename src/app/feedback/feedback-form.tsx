@@ -36,7 +36,7 @@ const feedbackSchema = z.object({
 type FeedbackFormValues = z.infer<typeof feedbackSchema>;
 
 interface FeedbackFormProps {
-  onSubmit: (data: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes' | 'status'>) => void;
+  onSubmit: (data: Omit<FeedbackItem, 'id' | 'createdAt' | 'comments' | 'authorId' | 'votes'>) => void;
   onCancel: () => void;
   defaultValues?: Partial<FeedbackFormValues>;
 }
