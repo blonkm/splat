@@ -10,7 +10,7 @@ function BeoordelingFormSkeleton() {
                 <Skeleton className="h-8 w-1/2" />
                 <Skeleton className="h-5 w-3/4" />
             </div>
-             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
             </div>
@@ -28,45 +28,46 @@ function BeoordelingFormSkeleton() {
     )
 }
 
-// **--- FIX IS HERE ---**
+// Next.js 15+ requires params and searchParams to be Promises
+type SearchParamsType = { [key: string]: string | string[] | undefined };
+
 interface PageProps {
-  params: {}; 
-  searchParams: {
-    studentId?: string;
-    werkprocesId?: string;
-    examenType?: string;
-    beoordelingId?: string;
-  };
+    params: Promise<Record<string, never>>;
+    searchParams: Promise<SearchParamsType>;
 }
-// **-------------------**
 
-export default function EigenBeoordelenPage({ searchParams }: PageProps) {
-  const studentId =
-    typeof searchParams.studentId === 'string'
-      ? searchParams.studentId
-      : undefined;
-  const werkprocesId =
-    typeof searchParams.werkprocesId === 'string'
-      ? searchParams.werkprocesId
-      : undefined;
-  const examenType =
-    typeof searchParams.examenType === 'string'
-      ? (searchParams.examenType as ExamenType)
-      : undefined;
-  const beoordelingId =
-      typeof searchParams.beoordelingId === 'string'
-      ? searchParams.beoordelingId
-      : undefined;
+// Component must be async to await the Promise props
+export default async function EigenBeoordelenPage({ searchParams }: PageProps) {
+    // Await the searchParams Promise
+    const resolvedSearchParams = await searchParams;
 
-  return (
-    <Suspense fallback={<BeoordelingFormSkeleton />}>
-      <BeoordelingForm
-        modeParam='eigen'
-        studentIdParam={studentId}
-        werkprocesIdParam={werkprocesId}
-        examenTypeParam={examenType}
-        beoordelingIdParam={beoordelingId}
-      />
-    </Suspense>
-  );
+    // Extract search params safely
+    const studentId =
+        typeof resolvedSearchParams.studentId === 'string'
+            ? resolvedSearchParams.studentId
+            : undefined;
+    const werkprocesId =
+        typeof resolvedSearchParams.werkprocesId === 'string'
+            ? resolvedSearchParams.werkprocesId
+            : undefined;
+    const examenType =
+        typeof resolvedSearchParams.examenType === 'string'
+            ? (resolvedSearchParams.examenType as ExamenType)
+            : undefined;
+    const beoordelingId =
+        typeof resolvedSearchParams.beoordelingId === 'string'
+            ? resolvedSearchParams.beoordelingId
+            : undefined;
+
+    return (
+        <Suspense fallback={<BeoordelingFormSkeleton />}>
+            <BeoordelingForm
+                modeParam='eigen'
+                studentIdParam={studentId}
+                werkprocesIdParam={werkprocesId}
+                examenTypeParam={examenType}
+                beoordelingIdParam={beoordelingId}
+            />
+        </Suspense>
+    );
 }

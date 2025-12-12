@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { use, useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil, RefreshCw } from 'lucide-react';
@@ -29,7 +29,7 @@ import { useActiveUser } from '@/context/active-user-context';
 import { mockBeoordelaars } from '@/lib/data';
 
 type StudentProfilePageProps = {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 };
 
 const getGradeColor = (grade: number) => {
@@ -201,11 +201,11 @@ type WerkprocesWithDetails = Werkproces & { kerntaakId: string; kerntaakNaam: st
 type CriteriumWithWerkproces = Criterium & { werkprocesId: string };
 
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
+  const { id: studentId } = use(params);
+  
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
-  const [recalculationTrigger, setRecalculationTrigger] = useState(0); // Temporary state for debugging
-  
-  const studentId = params.id;
+  const [recalculationTrigger, setRecalculationTrigger] = useState(0);
   
   const studentDocRef = useMemoFirebase(() => {
     if (!firestore || !studentId || isUserLoading || !user) return null;
@@ -294,7 +294,7 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
   };
 
   const downloadCSV = (csvString: string, filename: string) => {
-    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' }); // Add BOM for Excel
+    const blob = new Blob([`\uFEFF${csvString}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);

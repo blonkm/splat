@@ -1,4 +1,3 @@
-
 import { Suspense } from 'react';
 import BeoordelingForm from '../beoordeling-form';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,27 +29,30 @@ function BeoordelingFormSkeleton() {
 }
 
 interface PageProps {
-  params: {}; 
-  searchParams: {
+  params: Promise<Record<string, never>>; // Empty object as Promise for static routes
+  searchParams: Promise<{
     studentId?: string;
     werkprocesId?: string;
     examenType?: string;
     beoordelingId?: string;
-  };
+  }>;
 }
 
-export default function GezamenlijkeBeoordelingPage({ searchParams }: PageProps) {
+export default async function GezamenlijkeBeoordelingPage({ searchParams }: PageProps) {
+  // Await the searchParams Promise
+  const resolvedSearchParams = await searchParams;
+
   const studentId =
-    typeof searchParams.studentId === 'string'
-      ? searchParams.studentId
+    typeof resolvedSearchParams.studentId === 'string'
+      ? resolvedSearchParams.studentId
       : undefined;
   const werkprocesId =
-    typeof searchParams.werkprocesId === 'string'
-      ? searchParams.werkprocesId
+    typeof resolvedSearchParams.werkprocesId === 'string'
+      ? resolvedSearchParams.werkprocesId
       : undefined;
   const examenType =
-    typeof searchParams.examenType === 'string'
-      ? (searchParams.examenType as ExamenType)
+    typeof resolvedSearchParams.examenType === 'string'
+      ? (resolvedSearchParams.examenType as ExamenType)
       : undefined;
 
   return (
