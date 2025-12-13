@@ -316,7 +316,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
       datum: Timestamp.now().toDate().toISOString(),
       afnameDatum: afnameDatum.toISOString(),
       type: mode === 'eigen' ? 'individueel' : 'gezamenlijk',
-      // type: mode,
       status: mode === 'eigen' ? 'concept' : 'definitief',
       opmerking,
     };
