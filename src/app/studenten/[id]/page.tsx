@@ -3,7 +3,7 @@
 import { use, useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil, RefreshCw } from 'lucide-react';
+import { User, Mail, PlusCircle, FileWarning, Download, MessageSquare, Calendar, Pencil, RefreshCw, Trash2, View } from 'lucide-react';
 import {
   Accordion,
   AccordionContent,
@@ -16,10 +16,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection } from '@/firebase';
+import { useUser, useDoc, useFirestore, useMemoFirebase, useCollection, deleteDocumentNonBlocking } from '@/firebase';
 import type { Beoordeling, ExamenType, Werkproces, Kerntaak, Student, Criterium } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { format } from 'date-fns';
@@ -27,6 +37,7 @@ import { doc, collection, getDocs, onSnapshot, query, where } from 'firebase/fir
 import { Skeleton } from '@/components/ui/skeleton';
 import { useActiveUser } from '@/context/active-user-context';
 import { mockBeoordelaars } from '@/lib/data';
+import { useToast } from '@/hooks/use-toast';
 
 type StudentProfilePageProps = {
   params: Promise<{ id: string }>;
@@ -54,6 +65,11 @@ const getStatusVariant = (status: 'concept' | 'definitief' | 'ingevoerd') => {
 function AssessmentRow({ studentId, werkprocesId, assessments, type }: { studentId: string, werkprocesId: string, assessments: Beoordeling[], type: ExamenType }) {
     const { activeBeoordelaar } = useActiveUser();
     const isExamenfunctionaris = activeBeoordelaar?.rol === 'examenfunctionaris';
+    const firestore = useFirestore();
+    const { toast } = useToast();
+
+    const [beoordelingToDelete, setBeoordelingToDelete] = useState<Beoordeling | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel' || !b.type);
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
@@ -76,7 +92,7 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
         }
         
         // Specific override for EF to edit an individual assessment
-        if (beoordeling && isExamenfunctionaris && (beoordeling.type === 'individueel' || !beoordeling.type)) {
+        if (beoordeling && (beoordeling.type === 'individueel' || !beoordeling.type)) {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
         }
@@ -87,24 +103,111 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const getButtonText = () => {
         if (gezamenlijkeBeoordeling) return 'Details Bekijken';
         if (canDoJointAssessment) return 'Gezamenlijk Afronden';
-        // Check if the current user has already submitted
+        
         const currentUserHasSubmitted = individueleBeoordelingen.some(b => b.beoordelaarIds.includes(activeBeoordelaar?.id || ''));
         if (currentUserHasSubmitted) return 'Mijn Beoordeling Wijzigen';
+        
         return 'Start Beoordeling';
     }
 
     const mainActionLink = getButtonLink();
     const mainActionText = getButtonText();
     
-    // Determine if the dropdown should even be shown
-    const showDropdown = isExamenfunctionaris && (individueleBeoordelingen.length > 0 || gezamenlijkeBeoordeling);
+    // Show dropdown for EF to edit specific items, or if there's more than one individual one to choose from.
+    const showDropdown = isExamenfunctionaris && (gezamenlijkeBeoordeling || individueleBeoordelingen.length > 0);
+
+    const deleteBeoordeling = (beoordeling: Beoordeling) => {
+        if (!firestore || !isExamenfunctionaris) return;
+        setBeoordelingToDelete(beoordeling);
+    }
+    
+    const handleConfirmDelete = async () => {
+        if (!beoordelingToDelete || !firestore) return;
+        setIsDeleting(true);
+        try {
+            const docRef = doc(firestore, 'studenten', beoordelingToDelete.studentId, 'beoordelingen', beoordelingToDelete.id);
+            deleteDocumentNonBlocking(docRef);
+            toast({
+                title: "Beoordeling Verwijderd",
+                description: "De individuele beoordeling is succesvol verwijderd.",
+            });
+        } catch(e) {
+            console.error(e);
+            toast({
+                variant: "destructive",
+                title: "Fout",
+                description: "Kon de beoordeling niet verwijderen.",
+            });
+        } finally {
+            setIsDeleting(false);
+            setBeoordelingToDelete(null);
+        }
+    }
 
     return (
+        <>
+        <AlertDialog open={!!beoordelingToDelete} onOpenChange={(open) => !open && setBeoordelingToDelete(null)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Weet u het zeker?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Deze actie kan niet ongedaan worden gemaakt. Dit zal de geselecteerde individuele beoordeling permanent verwijderen.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setBeoordelingToDelete(null)} disabled={isDeleting}>Annuleren</AlertDialogCancel>
+                <AlertDialogAction onClick={handleConfirmDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+                  {isDeleting ? 'Verwijderen...' : 'Ja, verwijder beoordeling'}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
             <div className='flex-1'>
                 <p className="font-medium capitalize">{type}</p>
                 <div className="text-xs text-muted-foreground flex items-center gap-2">
-                    <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
+                    {isExamenfunctionaris && individueleBeoordelingen.length > 0 ? (
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="link" className="p-0 h-auto text-xs text-muted-foreground">
+                                    {gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-96">
+                                <div className="space-y-4">
+                                    <div className="space-y-1">
+                                        <h4 className="font-medium leading-none">Individuele Beoordelingen</h4>
+                                        <p className="text-sm text-muted-foreground">Overzicht van alle ingediende individuele beoordelingen.</p>
+                                    </div>
+                                    <ul className="space-y-2">
+                                        {individueleBeoordelingen.map(b => {
+                                            const beoordelaar = mockBeoordelaars.find(be => be.id === b.beoordelaarIds[0]);
+                                            return (
+                                                <li key={b.id} className="flex items-center justify-between p-2 rounded-md border">
+                                                    <div>
+                                                        <p className="text-sm font-medium">{beoordelaar?.naam || 'Onbekende beoordelaar'}</p>
+                                                        <p className="text-xs text-muted-foreground">{format(new Date(b.datum), 'dd-MM-yyyy HH:mm')}</p>
+                                                    </div>
+                                                    <div className="flex items-center gap-1">
+                                                        <Button variant="outline" size="icon" className="h-8 w-8" asChild>
+                                                          <Link href={getButtonLink(b)}><View className="h-4 w-4" /></Link>
+                                                        </Button>
+                                                        <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => deleteBeoordeling(b)}>
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                </li>
+                                            )
+                                        })}
+                                    </ul>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+                    ) : (
+                         <span>{gezamenlijkeBeoordeling ? 'Definitief beoordeeld' : `${individueleBeoordelingen.length} / 2 individuele beoordelingen`}</span>
+                    )}
+                    
                     {displayBeoordeling?.afnameDatum && (
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
@@ -170,12 +273,13 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                         </DropdownMenuContent>
                     </DropdownMenu>
                  ) : (
-                     <Button asChild variant="outline" size="sm">
+                    <Button asChild variant="outline" size="sm" disabled={!isExamenfunctionaris && individueleBeoordelingen.length >= 2 && !gezamenlijkeBeoordeling}>
                         <Link href={mainActionLink}>{mainActionText}</Link>
                     </Button>
                  )}
             </div>
         </div>
+        </>
     )
 }
 
