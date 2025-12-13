@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -68,15 +69,23 @@ export default function StatusPage() {
 
         allBeoordelingenSnapshots.forEach(beoordelingenSnapshot => {
             beoordelingenSnapshot.forEach(beoordelingDoc => {
-                const data = beoordelingDoc.data() as Beoordeling;
+                const data = beoordelingDoc.data() as any; // Use any to check for old values
                 const update: Partial<Beoordeling> = {};
 
-                if (!data.type) {
-                    update.type = 'individueel'; // Default naar 'individueel'
+                // FIX: Check for old 'eigen' value and convert to 'individueel'
+                if (data.type === 'eigen') {
+                    update.type = 'individueel';
                 }
+
+                // Add type if missing, default to 'individueel'
+                if (!data.type && !update.type) {
+                    update.type = 'individueel';
+                }
+                
+                // Add status if missing
                 if (!data.status) {
-                    // Bepaal status op basis van (nieuwe) type
-                    update.status = (update.type || data.type) === 'gezamenlijk' ? 'definitief' : 'concept';
+                    const finalType = update.type || data.type;
+                    update.status = finalType === 'gezamenlijk' ? 'definitief' : 'concept';
                 }
 
                 if (Object.keys(update).length > 0) {
@@ -231,7 +240,7 @@ export default function StatusPage() {
             </CardHeader>
             <CardContent>
                 <p className="text-sm text-blue-800/80 mb-4">
-                    Deze actie doorloopt alle beoordelingen en voegt de velden `type` (standaard 'individueel') en `status` (standaard 'concept') toe als deze ontbreken. Dit lost inconsistenties op met oudere data. Deze actie kan veilig meerdere keren worden uitgevoerd.
+                    Deze actie doorloopt alle beoordelingen en voegt de velden `type` (standaard 'individueel') en `status` (standaard 'concept') toe als deze ontbreken. Het corrigeert ook beoordelingen waar het type incorrect als 'eigen' is opgeslagen. Deze actie kan veilig meerdere keren worden uitgevoerd.
                 </p>
                 <Button onClick={handleDataMigration} disabled={isMigrating || !user}>
                     {isMigrating ? <Loader className="mr-2 h-4 w-4 animate-spin" /> : <DatabaseZap className="mr-2 h-4 w-4" />}
@@ -261,5 +270,7 @@ export default function StatusPage() {
     </div>
   );
 }
+
+    
 
     
