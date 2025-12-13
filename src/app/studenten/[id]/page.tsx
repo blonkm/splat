@@ -493,9 +493,10 @@ export default function StudentProfilePage({ params }: StudentProfilePageProps) 
                 <AccordionContent>
                   <ul className="space-y-4 pt-2">
                     {allWerkprocessen.filter(wp => wp.kerntaakId === kerntaak.id).map((werkproces) => {
-                      const proefexamen = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id && b.examenType === 'proefexamen');
-                      const examen = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id && b.examenType === 'examen');
-                      const herkansing = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id && b.examenType === 'herkansing');
+                      const assessmentsForWp = (studentBeoordelingen || []).filter(b => b.werkprocesId === werkproces.id);
+                      const proefexamen = assessmentsForWp.filter(b => b.examenType === 'proefexamen');
+                      const examen = assessmentsForWp.filter(b => b.examenType === 'examen');
+                      const herkansing = assessmentsForWp.filter(b => b.examenType === 'herkansing');
 
                       return (
                         <li
