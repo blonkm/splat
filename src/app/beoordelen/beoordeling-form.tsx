@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -189,7 +190,13 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
 
   const handleSelectionChange = (key: 'studentId' | 'werkprocesId' | 'examenType' | 'beoordelingId', value: string) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set(key, value);
+
+    if (key === 'beoordelingId' && value === 'eigen') {
+      params.delete('beoordelingId');
+    } else {
+      params.set(key, value);
+    }
+    
     if (key === 'studentId') {
       params.delete('werkprocesId'); // Reset werkproces when student changes
       params.delete('examenType');
@@ -486,12 +493,12 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
           {isExamenfunctionaris && mode === 'eigen' && individueleBeoordelingen.length > 0 && (
             <div className="lg:col-span-4">
               <Label htmlFor="beoordeling-select">Beoordeling Bewerken (EF)</Label>
-              <Select value={selectedBeoordelingId} onValueChange={(v) => handleSelectionChange('beoordelingId', v)}>
+              <Select value={selectedBeoordelingId || 'eigen'} onValueChange={(v) => handleSelectionChange('beoordelingId', v)}>
                 <SelectTrigger id="beoordeling-select" className="border-amber-500 bg-amber-50">
                   <SelectValue placeholder="Selecteer een specifieke beoordeling om te bewerken..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Mijn eigen beoordeling</SelectItem>
+                  <SelectItem value="eigen">Mijn eigen beoordeling</SelectItem>
                   {individueleBeoordelingen.map(b => {
                     const beoordelaar = mockBeoordelaars.find(be => be.id === b.beoordelaarIds[0]);
                     return (
