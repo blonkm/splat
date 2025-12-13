@@ -55,12 +55,9 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const { activeBeoordelaar } = useActiveUser();
     const isExamenfunctionaris = activeBeoordelaar?.rol === 'examenfunctionaris';
 
-    // A beoordeling is individual if its type is 'individueel' OR if the type is missing (legacy data)
     const individueleBeoordelingen = assessments.filter(b => b.type === 'individueel' || !b.type);
     const gezamenlijkeBeoordeling = assessments.find(b => b.type === 'gezamenlijk');
     
-    // This is the final assessment to display the grade and status for.
-    // It prioritizes the joint assessment if it exists.
     const displayBeoordeling = gezamenlijkeBeoordeling || [...individueleBeoordelingen].sort((a, b) => new Date(b.datum).getTime() - new Date(a.datum).getTime())[0];
     
     const canDoJointAssessment = individueleBeoordelingen.length >= 2;
@@ -72,13 +69,13 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
             werkprocesId: werkprocesId,
             examenType: type,
         });
-        
-        // If a joint one is possible or already exists, the primary action is to go there
+
+        // Default action is joint assessment if possible/exists
         if (gezamenlijkeBeoordeling || canDoJointAssessment) {
              base = '/beoordelen/gezamenlijk';
         }
         
-        // Override for EF editing a specific individual assessment
+        // Specific override for EF to edit an individual assessment
         if (beoordeling && isExamenfunctionaris && (beoordeling.type === 'individueel' || !beoordeling.type)) {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
@@ -90,8 +87,17 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
     const getButtonText = () => {
         if (gezamenlijkeBeoordeling) return 'Details Bekijken';
         if (canDoJointAssessment) return 'Gezamenlijk Afronden';
+        // Check if the current user has already submitted
+        const currentUserHasSubmitted = individueleBeoordelingen.some(b => b.beoordelaarIds.includes(activeBeoordelaar?.id || ''));
+        if (currentUserHasSubmitted) return 'Mijn Beoordeling Wijzigen';
         return 'Start Beoordeling';
     }
+
+    const mainActionLink = getButtonLink();
+    const mainActionText = getButtonText();
+    
+    // Determine if the dropdown should even be shown
+    const showDropdown = isExamenfunctionaris && (individueleBeoordelingen.length > 0 || gezamenlijkeBeoordeling);
 
     return (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-md bg-secondary/50">
@@ -137,30 +143,37 @@ function AssessmentRow({ studentId, werkprocesId, assessments, type }: { student
                 ) : (
                     <Badge variant="outline" className="w-16 justify-center py-1 text-sm">N.v.t.</Badge>
                 )}
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm">
-                            {getButtonText()}
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent>
-                         <DropdownMenuItem asChild>
-                            <Link href={getButtonLink()}>
-                                {getButtonText()}
-                            </Link>
-                        </DropdownMenuItem>
-                        {isExamenfunctionaris && individueleBeoordelingen.map(b => {
-                            const beoordelaar = mockBeoordelaars.find(be => be.id === b.beoordelaarIds[0]);
-                            return (
-                                <DropdownMenuItem key={b.id} asChild>
-                                    <Link href={getButtonLink(b)}>
-                                        Bewerk indiv. ({beoordelaar?.afkorting || 'onbekend'})
-                                    </Link>
-                                </DropdownMenuItem>
-                            )
-                        })}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                 
+                 {showDropdown ? (
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm">
+                                {mainActionText}
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent>
+                            <DropdownMenuItem asChild>
+                                <Link href={mainActionLink}>
+                                    {gezamenlijkeBeoordeling ? 'Bekijk Gezamenlijke' : 'Start Gezamenlijke'}
+                                </Link>
+                            </DropdownMenuItem>
+                            {individueleBeoordelingen.map(b => {
+                                const beoordelaar = mockBeoordelaars.find(be => be.id === b.beoordelaarIds[0]);
+                                return (
+                                    <DropdownMenuItem key={b.id} asChild>
+                                        <Link href={getButtonLink(b)}>
+                                            Bewerk indiv. ({beoordelaar?.afkorting || 'onbekend'})
+                                        </Link>
+                                    </DropdownMenuItem>
+                                )
+                            })}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                 ) : (
+                     <Button asChild variant="outline" size="sm">
+                        <Link href={mainActionLink}>{mainActionText}</Link>
+                    </Button>
+                 )}
             </div>
         </div>
     )
