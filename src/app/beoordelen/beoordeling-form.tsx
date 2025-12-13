@@ -483,7 +483,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                   mode="single"
                   selected={afnameDatum}
                   onSelect={setAfnameDatum}
-                  initialFocus
                   disabled={isFinalized}
                 />
               </PopoverContent>
