@@ -1,7 +1,11 @@
+
+'use client';
+
 import { Suspense } from 'react';
 import BeoordelingForm from '../beoordeling-form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExamenType } from '@/lib/types';
+import { useSearchParams } from 'next/navigation';
 
 function BeoordelingFormSkeleton() {
     return (
@@ -28,32 +32,12 @@ function BeoordelingFormSkeleton() {
     )
 }
 
-interface PageProps {
-  params: Promise<Record<string, never>>; // Empty object as Promise for static routes
-  searchParams: Promise<{
-    studentId?: string;
-    werkprocesId?: string;
-    examenType?: string;
-    beoordelingId?: string;
-  }>;
-}
+export default function GezamenlijkeBeoordelingPage() {
+  const searchParams = useSearchParams();
 
-export default async function GezamenlijkeBeoordelingPage({ searchParams }: PageProps) {
-  // Await the searchParams Promise
-  const resolvedSearchParams = await searchParams;
-
-  const studentId =
-    typeof resolvedSearchParams.studentId === 'string'
-      ? resolvedSearchParams.studentId
-      : undefined;
-  const werkprocesId =
-    typeof resolvedSearchParams.werkprocesId === 'string'
-      ? resolvedSearchParams.werkprocesId
-      : undefined;
-  const examenType =
-    typeof resolvedSearchParams.examenType === 'string'
-      ? (resolvedSearchParams.examenType as ExamenType)
-      : undefined;
+  const studentId = searchParams.get('studentId') ?? undefined;
+  const werkprocesId = searchParams.get('werkprocesId') ?? undefined;
+  const examenType = searchParams.get('examenType') as ExamenType | undefined;
 
   return (
     <Suspense fallback={<BeoordelingFormSkeleton />}>

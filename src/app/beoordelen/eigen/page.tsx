@@ -1,7 +1,11 @@
+
+'use client';
+
 import { Suspense } from 'react';
 import BeoordelingForm from '../beoordeling-form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExamenType } from '@/lib/types';
+import { useSearchParams } from 'next/navigation';
 
 function BeoordelingFormSkeleton() {
     return (
@@ -28,36 +32,13 @@ function BeoordelingFormSkeleton() {
     )
 }
 
-// Next.js 15+ requires params and searchParams to be Promises
-type SearchParamsType = { [key: string]: string | string[] | undefined };
+export default function EigenBeoordelenPage() {
+    const searchParams = useSearchParams();
 
-interface PageProps {
-    params: Promise<Record<string, never>>;
-    searchParams: Promise<SearchParamsType>;
-}
-
-// Component must be async to await the Promise props
-export default async function EigenBeoordelenPage({ searchParams }: PageProps) {
-    // Await the searchParams Promise
-    const resolvedSearchParams = await searchParams;
-
-    // Extract search params safely
-    const studentId =
-        typeof resolvedSearchParams.studentId === 'string'
-            ? resolvedSearchParams.studentId
-            : undefined;
-    const werkprocesId =
-        typeof resolvedSearchParams.werkprocesId === 'string'
-            ? resolvedSearchParams.werkprocesId
-            : undefined;
-    const examenType =
-        typeof resolvedSearchParams.examenType === 'string'
-            ? (resolvedSearchParams.examenType as ExamenType)
-            : undefined;
-    const beoordelingId =
-        typeof resolvedSearchParams.beoordelingId === 'string'
-            ? resolvedSearchParams.beoordelingId
-            : undefined;
+    const studentId = searchParams.get('studentId') ?? undefined;
+    const werkprocesId = searchParams.get('werkprocesId') ?? undefined;
+    const examenType = searchParams.get('examenType') as ExamenType | undefined;
+    const beoordelingId = searchParams.get('beoordelingId') ?? undefined;
 
     return (
         <Suspense fallback={<BeoordelingFormSkeleton />}>
