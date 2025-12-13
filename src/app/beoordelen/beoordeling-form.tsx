@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useRouter, useSearchParams, usePathname } from 'next/navigation';
+import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import {
   Card,
   CardContent,
@@ -160,7 +160,7 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     if (!currentBeoordelaar) return undefined;
 
     if (mode === 'eigen') {
-      if (selectedBeoordelingId) {
+      if (selectedBeoordelingId && selectedBeoordelingId !== 'eigen') {
         return individueleBeoordelingen.find(b => b.id === selectedBeoordelingId);
       }
       return individueleBeoordelingen.find(b => b.beoordelaarIds.includes(currentBeoordelaar.id!));
@@ -615,7 +615,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                       </p>
                                     </div>
                                     <Textarea
-                                      suppressHydrationWarning
                                       value={scores[criterium.id]?.opmerking || ''}
                                       onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
                                       disabled={isFinalized}
@@ -672,7 +671,6 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
                                     </p>
                                   </div>
                                   <Textarea
-                                    suppressHydrationWarning
                                     value={scores[criterium.id]?.opmerking || ''}
                                     onChange={(e) => handleCriteriumOpmerkingChange(criterium.id, e.target.value)}
                                     disabled={isFinalized}
@@ -790,3 +788,5 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
     </TooltipProvider>
   );
 }
+
+    

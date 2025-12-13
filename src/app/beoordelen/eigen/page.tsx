@@ -32,7 +32,7 @@ function BeoordelingFormSkeleton() {
     )
 }
 
-export default function EigenBeoordelenPage() {
+function EigenBeoordelingPageContent() {
     const searchParams = useSearchParams();
 
     const studentId = searchParams.get('studentId') ?? undefined;
@@ -41,14 +41,22 @@ export default function EigenBeoordelenPage() {
     const beoordelingId = searchParams.get('beoordelingId') ?? undefined;
 
     return (
+        <BeoordelingForm
+            modeParam='eigen'
+            studentIdParam={studentId}
+            werkprocesIdParam={werkprocesId}
+            examenTypeParam={examenType}
+            beoordelingIdParam={beoordelingId}
+        />
+    );
+}
+
+export default function EigenBeoordelenPage() {
+    return (
         <Suspense fallback={<BeoordelingFormSkeleton />}>
-            <BeoordelingForm
-                modeParam='eigen'
-                studentIdParam={studentId}
-                werkprocesIdParam={werkprocesId}
-                examenTypeParam={examenType}
-                beoordelingIdParam={beoordelingId}
-            />
+            <EigenBeoordelingPageContent />
         </Suspense>
     );
 }
+
+    

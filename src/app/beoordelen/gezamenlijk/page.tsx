@@ -32,7 +32,7 @@ function BeoordelingFormSkeleton() {
     )
 }
 
-export default function GezamenlijkeBeoordelingPage() {
+function GezamenlijkeBeoordelingPageContent() {
   const searchParams = useSearchParams();
 
   const studentId = searchParams.get('studentId') ?? undefined;
@@ -40,13 +40,21 @@ export default function GezamenlijkeBeoordelingPage() {
   const examenType = searchParams.get('examenType') as ExamenType | undefined;
 
   return (
-    <Suspense fallback={<BeoordelingFormSkeleton />}>
       <BeoordelingForm
         modeParam='samen'
         studentIdParam={studentId}
         werkprocesIdParam={werkprocesId}
         examenTypeParam={examenType}
       />
+  );
+}
+
+export default function GezamenlijkeBeoordelingPage() {
+  return (
+    <Suspense fallback={<BeoordelingFormSkeleton />}>
+      <GezamenlijkeBeoordelingPageContent />
     </Suspense>
   );
 }
+
+    
