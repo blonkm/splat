@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { use, useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { User, Mail, PlusCircle, FileWarning, Download, RefreshCw } from 'lucide-react';
@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { AssessmentRow } from './assessment-row';
 
 type StudentProfilePageProps = {
-  params: { id: string };
+  params: Promise<{ id: string }>;  
 };
 
 function StudentProfileSkeleton() {
@@ -64,7 +64,7 @@ type WerkprocesWithDetails = Werkproces & { kerntaakId: string; kerntaakNaam: st
 type CriteriumWithWerkproces = Criterium & { werkprocesId: string };
 
 export default function StudentProfilePage({ params }: StudentProfilePageProps) {
-  const { id: studentId } = params;
+  const { id: studentId } = use(params); 
   
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();

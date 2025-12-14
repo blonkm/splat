@@ -72,7 +72,7 @@ export function AssessmentRow({ studentId, werkprocesId, assessments, type }: { 
              base = '/beoordelen/gezamenlijk';
         }
 
-        if (beoordeling && (beoordeling.type === 'individueel' || !b.type)) {
+        if (beoordeling && (beoordeling.type === 'individueel' || !beoordeling.type)) {
              params.set('beoordelingId', beoordeling.id);
              base = '/beoordelen/eigen';
         }
