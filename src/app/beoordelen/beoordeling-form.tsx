@@ -62,6 +62,12 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const [allWerkprocessen, setAllWerkprocessen] = useState<WerkprocesWithKerntaakId[]>([]);
   const [isLoadingWerkprocessen, setIsLoadingWerkprocessen] = useState(false);
 
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
   // Fetch all werkprocessen from all kerntaken
   useEffect(() => {
     if (!firestore || isKerntakenLoading || !kerntaken) return;
@@ -304,6 +310,19 @@ export default function BeoordelingForm({ modeParam, studentIdParam, werkprocesI
   const pageDescription = mode === 'eigen'
     ? "Voer een individuele beoordeling in voor een student."
     : "Vergelijk de individuele scores en stel de definitieve beoordeling vast.";
+
+  if (!isClient) {
+    return (
+      <Card>
+        <CardContent className="flex items-center justify-center h-96 text-center text-muted-foreground p-6">
+          <div>
+            <FileWarning className="mx-auto h-12 w-12 text-gray-400" />
+            <p className="mt-4">Laden...</p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   if (!user || !activeBeoordelaar) {
     return (

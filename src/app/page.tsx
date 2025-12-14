@@ -39,7 +39,7 @@ import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebas
 import { useMemo, useState, useEffect } from 'react';
 import Image from 'next/image';
 import { Kerntaak, Beoordeling, Werkproces, Student } from '@/lib/types';
-import { collection, collectionGroup, getDocs, query, where } from 'firebase/firestore';
+import { collection, getDocs } from 'firebase/firestore';
 import { useActiveUser } from '@/context/active-user-context';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -85,40 +85,40 @@ function LoggedInDashboard() {
     if (!firestore || isKerntakenLoading || isStudentenLoading) return;
 
     const fetchAllData = async () => {
-      // Step 1: Fetch Werkprocessen if kerntaken are available
-      if (kerntaken) {
-        setIsLoadingWerkprocessen(true);
-        try {
+      // Set loading states true at the beginning of the fetch operation
+      setIsLoadingWerkprocessen(true);
+      setIsLoadingBeoordelingen(true);
+
+      try {
+        // Step 1: Fetch Werkprocessen if kerntaken are available
+        if (kerntaken && kerntaken.length > 0) {
             const werkprocessenPromises = kerntaken.map(async (kt) => {
                 const werkprocessenSnapshot = await getDocs(collection(firestore, `kerntaken/${kt.id}/werkprocessen`));
                 return werkprocessenSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data(), kerntaakId: kt.id, kerntaakNaam: kt.naam } as WerkprocesWithKerntaakId));
             });
             const werkprocessenArrays = await Promise.all(werkprocessenPromises);
             setAllWerkprocessen(werkprocessenArrays.flat());
-        } catch (error) {
-            console.error("Failed to fetch werkprocessen:", error);
-        } finally {
-            setIsLoadingWerkprocessen(false);
+        } else {
+             setAllWerkprocessen([]);
         }
-      }
 
-      // Step 2: Fetch Beoordelingen if studenten are available
-      if (studenten) {
-        setIsLoadingBeoordelingen(true);
-         try {
-            if (studenten.length === 0) {
-                setAllBeoordelingen([]);
-            } else {
-                const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
-                const snapshots = await Promise.all(beoordelingenPromises);
-                const all = snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
-                setAllBeoordelingen(all);
-            }
-        } catch (error) {
-            console.error("Failed to fetch beoordelingen:", error);
-        } finally {
-            setIsLoadingBeoordelingen(false);
+        // Step 2: Fetch Beoordelingen if studenten are available
+        if (studenten && studenten.length > 0) {
+            const beoordelingenPromises = studenten.map(s => getDocs(collection(firestore, `studenten/${s.id}/beoordelingen`)));
+            const snapshots = await Promise.all(beoordelingenPromises);
+            const all = snapshots.flatMap(snapshot => snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Beoordeling)));
+            setAllBeoordelingen(all);
+        } else {
+            setAllBeoordelingen([]);
         }
+      } catch (error) {
+          console.error("Failed to fetch subcollections:", error);
+          setAllWerkprocessen([]);
+          setAllBeoordelingen([]);
+      } finally {
+        // Set loading states to false after all fetches are done or have failed
+        setIsLoadingWerkprocessen(false);
+        setIsLoadingBeoordelingen(false);
       }
     };
 
@@ -374,16 +374,11 @@ export default function Dashboard() {
   const { user } = useUser();
   const { activeBeoordelaar } = useActiveUser();
   
-  const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-  
-  if (!isClient) {
-    return <LoggedOutDashboard />;
-  }
-  
   const showDashboard = user && activeBeoordelaar;
 
+  // Remove the isClient state and useEffect entirely
+  // Just render directly based on user/activeBeoordelaar
   return showDashboard ? <LoggedInDashboard /> : <LoggedOutDashboard />;
 }
+
+    
