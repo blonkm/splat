@@ -69,5 +69,3 @@ export function BeoordelingResultaat({
         </Card>
     );
 }
-
-    

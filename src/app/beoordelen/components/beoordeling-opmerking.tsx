@@ -24,5 +24,3 @@ export function BeoordelingOpmerking({ opmerking, setOpmerking, isFinalized }: B
         </Card>
     );
 }
-
-    
